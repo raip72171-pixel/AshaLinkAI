@@ -1,0 +1,11 @@
+{
+  "name": "grievancelens-ai",
+  "version": "1.0.0",
+  "description": "GrievanceLens AI — Systemic Root-Cause & Prevention Intelligence Platform",
+  "main": "src/engine.js",
+  "scripts": {
+    "test": "node --test tests/engine.test.js"
+  },
+  "keywords": ["civic-tech", "root-cause-analysis", "grievance-analytics", "ai"],
+  "license": "MIT"
+}
