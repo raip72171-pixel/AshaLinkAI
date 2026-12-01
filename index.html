@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GrievanceLens AI — Root-Cause & Prevention Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#060b14',
+              900: '#0a1120',
+              850: '#0f172a',
+              800: '#131f35',
+              700: '#1e2f4d',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #060b14;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 17, 32, 0.94) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      backdrop-filter: blur(12px);
+    }
+    .glass-subtle {
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(51, 65, 85, 0.45);
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060b14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .glass-card, .glass-subtle {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-navy-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <div id="app" class="min-h-screen flex"></div>
+
+  <script>
+    // =========================================================================
+    // GRIEVANCELENS AI — SELF-CONTAINED ENTERPRISE APPLICATION
+    // =========================================================================
+
+    const STORAGE_KEY = 'grievance_lens_ai_state_v1';
+
+    const DEPARTMENTS = [
+      'Municipal Water Services',
+      'Roads & Infrastructure',
+      'Electricity Services',
+      'Sanitation & Waste',
+      'Public Transport',
+      'Public Administration',
+    ];
+
+    const CATEGORIES = [
+      'Water Supply & Pressure',
+      'Road Surface & Drainage',
+      'Grid Stability & Outages',
+      'Waste Collection & Hygiene',
+      'Transit Reliability & Routing',
+      'Permit & Civic Service Delays',
+    ];
+
+    const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
+    const STATUSES = ['Open', 'Investigating', 'In Progress', 'Resolved'];
+    const INTERVENTION_STATUSES = ['Proposed', 'Approved', 'In Progress', 'Completed'];
+
+    const WALKTHROUGH_STEPS = [
+      {
+        step: 1,
+        title: 'Spot Recurring Clusters on Overview',
+        tab: 'overview',
+        detail: 'Notice how 36 complaints form 5 systemic clusters rather than isolated tickets. Critical systemic issues surface by cluster volume and trend.',
+      },
+      {
+        step: 2,
+        title: 'Inspect Multi-Wording Complaints',
+        tab: 'complaints',
+        detail: 'In Northcrest Zone 4, residents report "water stops frequently", "inconsistent delivery", "short period", and "low pressure" — describing one underlying pressure/valve issue.',
+      },
+      {
+        step: 3,
+        title: 'Examine Explainable Root-Cause Logic',
+        tab: 'root-cause',
+        detail: 'Compare observed empirical evidence against AI/simulated hypotheses, confidence levels, causal chains, and exclusions (why unrelated storm drainage complaints are not merged).',
+      },
+      {
+        step: 4,
+        title: 'Review & Approve Preventive Actions',
+        tab: 'prevention',
+        detail: 'Track interventions from Proposed to Completed, inspect before-vs-after complaint counts, and record field outcome notes.',
+      },
+      {
+        step: 5,
+        title: 'Export CSV & Print Executive Report',
+        tab: 'reports',
+        detail: 'Generate an audit-ready governance summary, download the complaint dataset as CSV, or print/save a clean executive brief.',
+      },
+    ];
+
+    const SEED_CLUSTERS = [
+      {
+        id: 'CLU-101',
+        title: 'Northcrest Zone 4 Intermittent Supply & Low Pressure',
+        department: 'Municipal Water Services',
+        category: 'Water Supply & Pressure',
+        severity: 'Critical',
+        impactScore: 94,
+        trend: '+38%',
+        trendDirection: 'up',
+        firstReported: '2026-10-03',
+        lastReported: '2026-11-29',
+        confidence: 88,
+        summary: 'Repeated morning water cutoffs, erratic supply windows, and weak tap pressure across Northcrest Sector 4 and adjacent feeder lanes.',
+        observedEvidence: [
+          '7 complaints logged in Northcrest Zone 4 / Sector 4B between Oct 3 and Nov 29, 2026.',
+          'Reports span varied phrasing ("stops frequently", "inconsistent delivery", "arrives only for a short period", "low water pressure") within the same pressure zone.',
+          '6 of 7 reports cluster during the 06:00–09:30 peak residential draw window.',
+          'Two adjacent feeder valves (FV-402 and FV-409) share a single district metered area (DMA-04).',
+        ],
+        likelyRootCause: 'Partial throttling or uncalibrated pressure-reducing valve (PRV) on DMA-04 combined with an undocumented upstream main throttling event during peak morning demand.',
+        alternativeHypotheses: [
+          'Undetected sub-surface leak reducing line pressure before reaching upper-elevation blocks.',
+          'Scheduled reservoir pump rotation mismatching morning residential demand.',
+        ],
+        investigationSteps: [
+          'Pull 30-day SCADA pressure and flow logs for DMA-04 and PRV-04.',
+          'Physically inspect valve position and diaphragm integrity on PRV-04 and feeder valves FV-402/FV-409.',
+          'Conduct acoustic leak correlation along Oakridge & Elm feeder mains before adjusting pump schedules.',
+        ],
+        nonMergedRationale: 'Excluded storm-water catch-basin flooding complaints in Eastside Industrial Park because they involve surface runoff drainage rather than pressurized potable distribution.',
+        insufficientEvidenceNote: 'Telemetry logs from DMA-04 are referenced from operational notes; live 1-minute pressure sensor export has not yet been attached.',
+      },
+      {
+        id: 'CLU-102',
+        title: 'Harbor Bridge Approach Potholes & Standing Runoff',
+        department: 'Roads & Infrastructure',
+        category: 'Road Surface & Drainage',
+        severity: 'High',
+        impactScore: 86,
+        trend: '+29%',
+        trendDirection: 'up',
+        firstReported: '2026-10-08',
+        lastReported: '2026-11-27',
+        confidence: 82,
+        summary: 'Deepening asphalt craters, sheared edge raveling, and pooled rainwater along the Harbor Bridge west ramp and Port Access Blvd.',
+        observedEvidence: [
+          '6 complaints filed along Harbor Bridge West Approach and Port Access Blvd over 7 weeks.',
+          'Reports describe "deep potholes", "crumbling pavement", "water pooling after light rain", and tire/suspension damage.',
+          'Spike in severity occurs within 24–48 hours of rainfall events.',
+        ],
+        likelyRootCause: 'Clogged curb scuppers and failed sub-base drainage trapping rainwater beneath an aging wearing course subjected to heavy freight axle loads.',
+        alternativeHypotheses: [
+          'Sub-standard hot-mix asphalt compaction during last summer’s patch work.',
+          'Utility trench settlement along the outer freight lane.',
+        ],
+        investigationSteps: [
+          'Clear debris from curb scuppers along Harbor Bridge West Approach and test drainage flow.',
+          'Core-sample two distressed pavement sections to inspect sub-base moisture saturation.',
+          'Review freight weigh-in-motion / axle load counts on the approach ramp.',
+        ],
+        nonMergedRationale: 'Kept separate from isolated sidewalk trip-hazard reports in Downtown Civic Plaza where drainage pooling is absent.',
+        insufficientEvidenceNote: 'Sub-base moisture readings require physical core sampling; current assessment relies on surface distress and rain correlation.',
+      },
+      {
+        id: 'CLU-103',
+        title: 'Westgate Feeder 11 Voltage Sag & Brief Outages',
+        department: 'Electricity Services',
+        category: 'Grid Stability & Outages',
+        severity: 'High',
+        impactScore: 83,
+        trend: '+22%',
+        trendDirection: 'up',
+        firstReported: '2026-10-11',
+        lastReported: '2026-11-28',
+        confidence: 79,
+        summary: 'Frequent brief power flickers, low-voltage appliance cutouts, and transformer hum across Westgate Commercial & Residential Feeder 11.',
+        observedEvidence: [
+          '6 complaints across Westgate Industrial & Westgate Phase II tied to Feeder 11.',
+          'Descriptions cite "lights dimming", "brief 3–8 minute blackouts", "voltage drop tripping AC units", and "buzzing pole transformer".',
+          'Complaints peak between 17:30 and 21:30 when evening cooling/lighting loads overlap.',
+        ],
+        likelyRootCause: 'Phase unbalance or tap-changer maladjustment on distribution transformer TX-11B under rising evening load, exacerbated by loose secondary neutral connections.',
+        alternativeHypotheses: [
+          'Tree branch contact with overhead conductors during gusty evening winds.',
+          'Capacitor bank switching relay fault on Feeder 11.',
+        ],
+        investigationSteps: [
+          'Measure phase-to-phase and phase-to-neutral voltages at TX-11B during evening peak.',
+          'Perform thermal imaging scan on transformer bushings, cutouts, and overhead splices.',
+          'Audit feeder phase load balance and inspect nearby tree canopy clearance.',
+        ],
+        nonMergedRationale: 'Excluded a single planned outage notice inquiry in Southpark because it followed scheduled maintenance.',
+        insufficientEvidenceNote: 'Evening peak load-balance meter readings are pending field crew dispatch.',
+      },
+      {
+        id: 'CLU-104',
+        title: 'Central Market Overflowing Bins & Missed Pickups',
+        department: 'Sanitation & Waste',
+        category: 'Waste Collection & Hygiene',
+        severity: 'High',
+        impactScore: 78,
+        trend: '-12%',
+        trendDirection: 'down',
+        firstReported: '2026-10-05',
+        lastReported: '2026-11-25',
+        confidence: 85,
+        summary: 'Overflowing commercial/municipal waste containers, skipped early-morning collections, and odor/pest complaints around Central Market.',
+        observedEvidence: [
+          '6 complaints referencing Central Market East Gate, Market Lane, and Vendor Plaza.',
+          'Residents and vendors report "bins overflowing by 10 AM", "garbage truck skipped Tuesday/Friday", and "leachate odor".',
+          'Volume dipped slightly (-12%) in the past two weeks after extra weekend sweep shifts.',
+        ],
+        likelyRootCause: 'Static collection frequency and under-sized bin capacity misaligned with post-renovation vendor density and weekend market waste generation.',
+        alternativeHypotheses: [
+          'Route bottleneck or vehicle breakdown delaying morning collection passes.',
+          'Improper dumping of restaurant grease/organic waste accelerating bin fill rates.',
+        ],
+        investigationSteps: [
+          'Audit daily waste tonnage and bin fill times at Central Market over 7 consecutive days.',
+          'Review GPS route logs for Collection Route S-07 to identify skipped stops or delays.',
+          'Evaluate relocating compactors or adding a mid-day collection pass on peak market days.',
+        ],
+        nonMergedRationale: 'Excluded illegal construction debris dumping on Riverfront Trail, which involves unauthorized contractor disposal rather than scheduled market collection.',
+        insufficientEvidenceNote: 'Exact vendor stall count increase post-renovation needs confirmation from Market Management.',
+      },
+      {
+        id: 'CLU-105',
+        title: 'Route 14 Bus Bunching & Missed Morning Schedules',
+        department: 'Public Transport',
+        category: 'Transit Reliability & Routing',
+        severity: 'Medium',
+        impactScore: 72,
+        trend: '+15%',
+        trendDirection: 'up',
+        firstReported: '2026-10-14',
+        lastReported: '2026-11-26',
+        confidence: 74,
+        summary: 'Commuters reporting Route 14 buses arriving 20+ minutes late, two buses arriving back-to-back, or skipped stops during morning rush.',
+        observedEvidence: [
+          '5 complaints along Route 14 corridor (University Stop, Midtown Hub, Station Square).',
+          'Commuters describe "no bus for 25 minutes then two together", "unannounced schedule gaps", and "crowded pass-bys".',
+          'Most incidents occur on weekday mornings between 07:45 and 09:15.',
+        ],
+        likelyRootCause: 'Unbuffered corridor dwell times and traffic signal delay at Midtown Hub causing headways to collapse into bus bunching.',
+        alternativeHypotheses: [
+          'Morning driver shift handoff or relief delays at Depot North.',
+          'Fare-box boarding slowdowns at high-volume stops.',
+        ],
+        investigationSteps: [
+          'Compare scheduled vs. actual AVL (Automated Vehicle Location) arrival headways on Route 14.',
+          'Time passenger boarding dwell intervals and signal delay at Midtown Hub.',
+          'Test dynamic holding/spacing control at key timing points.',
+        ],
+        nonMergedRationale: 'Excluded a lost-item inquiry on Metro Line B, which relates to rail lost-and-found rather than Route 14 bus headway reliability.',
+        insufficientEvidenceNote: 'AVL headway variance data has been summarized from dispatcher notes and awaits full GTFS-RT export.',
+      },
+    ];
+
+    const SEED_COMPLAINTS = [
+      // Cluster 101: Northcrest Zone 4 Water (7 items - varied wording)
+      {
+        id: 'CMP-2041',
+        title: 'Water supply stops frequently in Northcrest Zone 4',
+        description: 'For the third week in a row, our water supply stops frequently every morning around 7:30 AM and does not return until afternoon.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-11-29',
+        status: 'Investigating',
+        priority: 'Critical',
+        location: 'Northcrest Zone 4, Block C',
+        clusterId: 'CLU-101',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2036',
+        title: 'Inconsistent water delivery across Northcrest Sector 4B',
+        description: 'Residents report inconsistent water delivery on Elm Street. Some days we get full flow, other days just a trickle for an hour.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-11-24',
+        status: 'Investigating',
+        priority: 'High',
+        location: 'Northcrest Sector 4B, Elm St',
+        clusterId: 'CLU-101',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2029',
+        title: 'Water arrives only for a short period in morning hours',
+        description: 'Water arrives only for a short period between 6:15 AM and 7:00 AM, leaving households unable to complete basic morning routines.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-11-18',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Northcrest Zone 4, Oakridge Ave',
+        clusterId: 'CLU-101',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2021',
+        title: 'Low water pressure on second-floor taps in Northcrest',
+        description: 'Several households report low water pressure on upper floors during morning peak hours even when supply is officially active.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-11-11',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Northcrest Zone 4, Cedar Lane',
+        clusterId: 'CLU-101',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2015',
+        title: 'Sudden morning pressure drop in Northcrest Zone 4',
+        description: 'Tap pressure drops sharply around 7 AM across multiple homes near feeder valve FV-402.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-11-04',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Northcrest Zone 4, Feeder 402',
+        clusterId: 'CLU-101',
+        resolutionHours: 38,
+      },
+      {
+        id: 'CMP-2008',
+        title: 'Unannounced water cutoffs in Northcrest residential area',
+        description: 'Water cuts out without notice two to three times a week in Northcrest Zone 4.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-10-22',
+        status: 'Resolved',
+        priority: 'High',
+        location: 'Northcrest Zone 4, Pine Ct',
+        clusterId: 'CLU-101',
+        resolutionHours: 44,
+      },
+      {
+        id: 'CMP-2002',
+        title: 'Weak water flow at start of morning distribution in Zone 4',
+        description: 'Initial morning supply in Northcrest Zone 4 starts with weak pressure and sputters before stabilizing.',
+        category: 'Water Supply & Pressure',
+        department: 'Municipal Water Services',
+        date: '2026-10-03',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Northcrest Zone 4, Maple Dr',
+        clusterId: 'CLU-101',
+        resolutionHours: 52,
+      },
+
+      // Cluster 102: Harbor Bridge Approach Potholes & Runoff (6 items)
+      {
+        id: 'CMP-2039',
+        title: 'Deep potholes forming on Harbor Bridge west approach',
+        description: 'Large potholes have opened up in the right lane of Harbor Bridge West Approach, forcing abrupt lane changes.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-11-27',
+        status: 'Investigating',
+        priority: 'Critical',
+        location: 'Harbor Bridge West Approach',
+        clusterId: 'CLU-102',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2033',
+        title: 'Standing rainwater and crumbling asphalt on Port Access Blvd',
+        description: 'Rainwater pools along the curb and accelerates pavement raveling near Port Access Blvd merge.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-11-21',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Port Access Blvd, Mile 1.4',
+        clusterId: 'CLU-102',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2025',
+        title: 'Clogged curb drains worsening bridge ramp craters',
+        description: 'Blocked drainage scuppers keep water trapped on the ramp asphalt, widening existing potholes after rain.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-11-14',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Harbor Bridge West Ramp',
+        clusterId: 'CLU-102',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2018',
+        title: 'Damaged tire reported from crater on Port Access Blvd',
+        description: 'Hit a sharp-edged pothole in wet conditions on Port Access Blvd that bent a wheel rim.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-11-07',
+        status: 'Resolved',
+        priority: 'High',
+        location: 'Port Access Blvd, Eastbound',
+        clusterId: 'CLU-102',
+        resolutionHours: 29,
+      },
+      {
+        id: 'CMP-2011',
+        title: 'Recurring pavement breakup near Harbor Bridge toll/merge',
+        description: 'Temporary cold-patch repairs washed out after rain along the Harbor Bridge approach.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-10-26',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Harbor Bridge Approach',
+        clusterId: 'CLU-102',
+        resolutionHours: 41,
+      },
+      {
+        id: 'CMP-2004',
+        title: 'Surface water pooling and rough road edge at bridge entry',
+        description: 'Heavy runoff collects at the foot of Harbor Bridge West Approach and erodes the shoulder.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-10-08',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Harbor Bridge West Entry',
+        clusterId: 'CLU-102',
+        resolutionHours: 36,
+      },
+
+      // Cluster 103: Westgate Feeder 11 Voltage Sag & Outages (6 items)
+      {
+        id: 'CMP-2040',
+        title: 'Evening voltage sag tripping equipment on Westgate Feeder 11',
+        description: 'Voltage drops noticeably between 6 PM and 9 PM on Westgate Feeder 11, causing UPS alarms and AC cutouts.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-11-28',
+        status: 'Investigating',
+        priority: 'High',
+        location: 'Westgate Phase II, Feeder 11',
+        clusterId: 'CLU-103',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2034',
+        title: 'Frequent brief power flickers in Westgate Industrial Park',
+        description: 'Lights flicker and briefly cut out 4–5 times a week during evening shifts on Feeder 11.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-11-22',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Westgate Industrial Park, Unit 11B',
+        clusterId: 'CLU-103',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2026',
+        title: 'Transformer buzz and dimming lights on Westgate Ave',
+        description: 'Pole transformer TX-11B emits loud hum during peak evening load while household lamps dim.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-11-15',
+        status: 'In Progress',
+        priority: 'Medium',
+        location: 'Westgate Ave, Pole TX-11B',
+        clusterId: 'CLU-103',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2019',
+        title: 'Short 6-minute evening blackout on Westgate Feeder 11',
+        description: 'Unscheduled 6-minute outage at 8:10 PM affecting residential blocks along Westgate Feeder 11.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-11-08',
+        status: 'Resolved',
+        priority: 'High',
+        location: 'Westgate Phase II, Block A',
+        clusterId: 'CLU-103',
+        resolutionHours: 14,
+      },
+      {
+        id: 'CMP-2012',
+        title: 'Low evening line voltage damaging motor starters in Westgate',
+        description: 'Two workshop compressor motors tripped on under-voltage along Westgate Feeder 11.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-10-28',
+        status: 'Resolved',
+        priority: 'High',
+        location: 'Westgate Industrial, Lot 9',
+        clusterId: 'CLU-103',
+        resolutionHours: 24,
+      },
+      {
+        id: 'CMP-2005',
+        title: 'Intermittent power dips during evening peak in Westgate',
+        description: 'Brief voltage dips observed around 7:45 PM across Westgate Phase II.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-10-11',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Westgate Phase II',
+        clusterId: 'CLU-103',
+        resolutionHours: 19,
+      },
+
+      // Cluster 104: Central Market Overflowing Bins & Missed Pickups (6 items)
+      {
+        id: 'CMP-2037',
+        title: 'Overflowing waste containers at Central Market East Gate',
+        description: 'Large municipal bins at Central Market East Gate overflow onto the walkway before noon.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-11-25',
+        status: 'In Progress',
+        priority: 'High',
+        location: 'Central Market East Gate',
+        clusterId: 'CLU-104',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2031',
+        title: 'Skipped morning garbage collection on Market Lane',
+        description: 'Scheduled Tuesday morning pickup did not occur on Market Lane, leaving bags piled outside stalls.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-11-19',
+        status: 'Resolved',
+        priority: 'High',
+        location: 'Central Market, Market Lane',
+        clusterId: 'CLU-104',
+        resolutionHours: 16,
+      },
+      {
+        id: 'CMP-2023',
+        title: 'Strong leachate odor and pests near Central Market bins',
+        description: 'Overflowing organic waste near Vendor Plaza is attracting rodents and creating strong odors.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-11-12',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Central Market, Vendor Plaza',
+        clusterId: 'CLU-104',
+        resolutionHours: 22,
+      },
+      {
+        id: 'CMP-2016',
+        title: 'Insufficient bin capacity at Central Market after expansion',
+        description: 'New market stalls added waste volume, but bin count at East Gate stayed unchanged.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-11-05',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Central Market East Gate',
+        clusterId: 'CLU-104',
+        resolutionHours: 31,
+      },
+      {
+        id: 'CMP-2009',
+        title: 'Delayed waste pickup on weekend market days',
+        description: 'Sunday evening waste bins at Central Market remained uncollected until Monday afternoon.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-10-23',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Central Market',
+        clusterId: 'CLU-104',
+        resolutionHours: 27,
+      },
+      {
+        id: 'CMP-2003',
+        title: 'Overflowing refuse skips outside Central Market South',
+        description: 'Refuse skips filled past capacity early in the day near Central Market South.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-10-05',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Central Market South',
+        clusterId: 'CLU-104',
+        resolutionHours: 18,
+      },
+
+      // Cluster 105: Route 14 Bus Bunching & Missed Schedules (5 items)
+      {
+        id: 'CMP-2038',
+        title: 'Route 14 buses arriving in pairs after 25-minute wait',
+        description: 'Waited 25 minutes at University Stop for Route 14, then two buses arrived back-to-back.',
+        category: 'Transit Reliability & Routing',
+        department: 'Public Transport',
+        date: '2026-11-26',
+        status: 'Open',
+        priority: 'Medium',
+        location: 'University Stop, Route 14',
+        clusterId: 'CLU-105',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2030',
+        title: 'Morning Route 14 bus missing from Midtown Hub schedule',
+        description: 'The 08:15 AM Route 14 departure from Midtown Hub did not appear, leaving commuters stranded.',
+        category: 'Transit Reliability & Routing',
+        department: 'Public Transport',
+        date: '2026-11-18',
+        status: 'In Progress',
+        priority: 'Medium',
+        location: 'Midtown Hub, Bay 4',
+        clusterId: 'CLU-105',
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2022',
+        title: 'Irregular Route 14 intervals during morning commute',
+        description: 'Route 14 headways swing wildly between 5 minutes and 28 minutes on weekday mornings.',
+        category: 'Transit Reliability & Routing',
+        department: 'Public Transport',
+        date: '2026-11-11',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Station Square, Route 14',
+        clusterId: 'CLU-105',
+        resolutionHours: 48,
+      },
+      {
+        id: 'CMP-2014',
+        title: 'Crowded Route 14 bus passing stops after long gap',
+        description: 'After a long delay on Route 14, the first arriving bus was full and bypassed passengers at Oak Stop.',
+        category: 'Transit Reliability & Routing',
+        department: 'Public Transport',
+        date: '2026-11-02',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Oak Stop, Route 14',
+        clusterId: 'CLU-105',
+        resolutionHours: 35,
+      },
+      {
+        id: 'CMP-2007',
+        title: 'Unreliable morning headway on Route 14 corridor',
+        description: 'Morning Route 14 buses consistently bunch near Midtown traffic signals.',
+        category: 'Transit Reliability & Routing',
+        department: 'Public Transport',
+        date: '2026-10-14',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Midtown Corridor, Route 14',
+        clusterId: 'CLU-105',
+        resolutionHours: 40,
+      },
+
+      // Non-clustered / standalone / public administration complaints (6 items)
+      {
+        id: 'CMP-2035',
+        title: 'Business trade license renewal delayed beyond 21 days',
+        description: 'Submitted trade license renewal documents online 24 days ago with no status update from licensing desk.',
+        category: 'Permit & Civic Service Delays',
+        department: 'Public Administration',
+        date: '2026-11-23',
+        status: 'In Progress',
+        priority: 'Medium',
+        location: 'Civic Center Licensing Desk',
+        clusterId: null,
+        resolutionHours: null,
+      },
+      {
+        id: 'CMP-2027',
+        title: 'Storm drain grate blocked in Eastside Industrial Park',
+        description: 'Surface runoff from heavy rain collected near loading bay 3 in Eastside Industrial Park due to leaf debris.',
+        category: 'Road Surface & Drainage',
+        department: 'Roads & Infrastructure',
+        date: '2026-11-16',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Eastside Industrial Park, Bay 3',
+        clusterId: null,
+        resolutionHours: 15,
+      },
+      {
+        id: 'CMP-2020',
+        title: 'Birth certificate correction queue wait time exceeds 2 hours',
+        description: 'Walk-in counter for civil registry corrections had long queues and unclear document checklist signage.',
+        category: 'Permit & Civic Service Delays',
+        department: 'Public Administration',
+        date: '2026-11-09',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Municipal Civil Registry',
+        clusterId: null,
+        resolutionHours: 26,
+      },
+      {
+        id: 'CMP-2013',
+        title: 'Streetlamp out on single pole near Southpark tennis court',
+        description: 'One pedestrian light pole near Southpark tennis court has been unlit for four nights.',
+        category: 'Grid Stability & Outages',
+        department: 'Electricity Services',
+        date: '2026-10-30',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Southpark Tennis Court',
+        clusterId: null,
+        resolutionHours: 21,
+      },
+      {
+        id: 'CMP-2006',
+        title: 'Illegal construction rubble dumped on Riverfront Trail',
+        description: 'Contractor dumped concrete slabs near Riverfront Trail milepost 2.1 overnight.',
+        category: 'Waste Collection & Hygiene',
+        department: 'Sanitation & Waste',
+        date: '2026-10-12',
+        status: 'Resolved',
+        priority: 'Medium',
+        location: 'Riverfront Trail, Mile 2.1',
+        clusterId: null,
+        resolutionHours: 28,
+      },
+      {
+        id: 'CMP-2001',
+        title: 'Property tax receipt portal timeout during peak filing',
+        description: 'Payment confirmation PDF timed out on the final step of property tax online filing.',
+        category: 'Permit & Civic Service Delays',
+        department: 'Public Administration',
+        date: '2026-10-01',
+        status: 'Resolved',
+        priority: 'Low',
+        location: 'Online Civic Portal',
+        clusterId: null,
+        resolutionHours: 12,
+      },
+    ];
+
+    const SEED_INTERVENTIONS = [
+      {
+        id: 'INT-301',
+        clusterId: 'CLU-101',
+        title: 'Recalibrate DMA-04 PRV & Audit Morning Valve Schedule',
+        problemAddressed: 'Intermittent morning water cutoffs and low tap pressure in Northcrest Zone 4.',
+        recommendedAction: 'Inspect PRV-04 pressure setpoint curve, verify feeder valves FV-402/FV-409 open status, and install continuous pressure logging on DMA-04.',
+        expectedImpact: 'Reduce Northcrest Zone 4 supply/pressure complaints by 55–70% within 4 weeks.',
+        priority: 'Critical',
+        department: 'Municipal Water Services',
+        status: 'In Progress',
+        createdDate: '2026-11-12',
+        targetReviewDate: '2026-12-10',
+        beforeWeeklyAvg: 2.4,
+        afterWeeklyAvg: 1.5,
+        outcomeNote: 'PRV-04 diaphragm serviced on Nov 20; 1-minute pressure logger active. Early second-week reading shows fewer full cutoffs, though morning peak pressure still dips slightly.',
+      },
+      {
+        id: 'INT-302',
+        clusterId: 'CLU-102',
+        title: 'Scupper Desilting + Deep Sub-Base Patching on Harbor Approach',
+        problemAddressed: 'Recurring bridge approach potholes worsened by trapped rainwater.',
+        recommendedAction: 'Clean all curb scuppers along Harbor Bridge West Approach and Port Access Blvd, then execute full-depth asphalt repair on high-load craters.',
+        expectedImpact: 'Cut post-rain pothole and drainage complaints along the corridor by ~60%.',
+        priority: 'High',
+        department: 'Roads & Infrastructure',
+        status: 'Approved',
+        createdDate: '2026-11-16',
+        targetReviewDate: '2026-12-14',
+        beforeWeeklyAvg: 1.8,
+        afterWeeklyAvg: 1.3,
+        outcomeNote: 'Work order approved for night-shift lane closure; scupper clearing scheduled ahead of next rain forecast.',
+      },
+      {
+        id: 'INT-303',
+        clusterId: 'CLU-103',
+        title: 'Feeder 11 Load Balancing & TX-11B Tap-Changer Inspection',
+        problemAddressed: 'Evening voltage sags and brief outages across Westgate Feeder 11.',
+        recommendedAction: 'Rebalance secondary phase loads off overloaded leg, inspect TX-11B tap settings, and tighten neutral connections.',
+        expectedImpact: 'Eliminate peak-evening under-voltage cutouts on Feeder 11.',
+        priority: 'High',
+        department: 'Electricity Services',
+        status: 'Proposed',
+        createdDate: '2026-11-23',
+        targetReviewDate: '2026-12-18',
+        beforeWeeklyAvg: 1.7,
+        afterWeeklyAvg: 1.4,
+        outcomeNote: 'Awaiting engineering approval for evening thermal scan and load-transfer window.',
+      },
+      {
+        id: 'INT-304',
+        clusterId: 'CLU-104',
+        title: 'Central Market High-Capacity Bins & Peak Collection Cadence',
+        problemAddressed: 'Overflowing waste containers and missed/delayed pickups around Central Market.',
+        recommendedAction: 'Add two high-capacity covered bins at East Gate and schedule a supplemental 14:00 collection pass on market peak days.',
+        expectedImpact: 'Reduce overflowing bin and odor reports at Central Market by 50–65%.',
+        priority: 'High',
+        department: 'Sanitation & Waste',
+        status: 'Completed',
+        createdDate: '2026-10-20',
+        targetReviewDate: '2026-11-24',
+        beforeWeeklyAvg: 1.6,
+        afterWeeklyAvg: 0.8,
+        outcomeNote: 'Additional bins deployed and supplemental pickup active; weekly market complaints dropped from 1.6 to 0.8.',
+      },
+      {
+        id: 'INT-305',
+        clusterId: 'CLU-105',
+        title: 'Route 14 Midtown Timing-Point Holding & Signal Priority Review',
+        problemAddressed: 'Morning Route 14 bus bunching and irregular headways.',
+        recommendedAction: 'Implement dispatcher headway spacing checks at Midtown Hub and coordinate green-wave timing with traffic signals.',
+        expectedImpact: 'Improve on-time headway adherence and cut bunching complaints by ~45%.',
+        priority: 'Medium',
+        department: 'Public Transport',
+        status: 'Proposed',
+        createdDate: '2026-11-25',
+        targetReviewDate: '2026-12-22',
+        beforeWeeklyAvg: 1.2,
+        afterWeeklyAvg: 1.1,
+        outcomeNote: 'Proposed following AVL headway review; awaiting transit operations sign-off.',
+      },
+    ];
+
+    function createDefaultState() {
+      return {
+        activeTab: 'overview',
+        sidebarCollapsed: false,
+        globalSearch: '',
+        notificationsOpen: false,
+        profileOpen: false,
+        walkthroughActive: false,
+        walkthroughStep: 0,
+        filters: {
+          dateRange: 'all', // 'all' | '7d' | '14d' | '30d'
+          department: 'ALL',
+          category: 'ALL',
+          priority: 'ALL',
+        },
+        complaintFilters: {
+          search: '',
+          category: 'ALL',
+          status: 'ALL',
+          priority: 'ALL',
+          department: 'ALL',
+          clusterOnly: 'ALL',
+          sortBy: 'date_desc',
+        },
+        selectedClusterId: 'CLU-101',
+        selectedComplaintId: null,
+        editingComplaintId: null,
+        deleteConfirmId: null,
+        submitModalOpen: false,
+        aiConfig: {
+          provider: 'simulated', // 'simulated' | 'gemini'
+          apiKey: '',
+          model: 'gemini-2.5-flash',
+          lastAnalysis: null,
+          analyzing: false,
+          error: null,
+        },
+        complaints: SEED_COMPLAINTS,
+        clusters: SEED_CLUSTERS,
+        interventions: SEED_INTERVENTIONS,
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+        return {
+          ...def,
+          ...parsed,
+          filters: { ...def.filters, ...(parsed.filters || {}) },
+          complaintFilters: { ...def.complaintFilters, ...(parsed.complaintFilters || {}) },
+          aiConfig: {
+            ...def.aiConfig,
+            ...(parsed.aiConfig || {}),
+            analyzing: false,
+            error: null,
+          },
+          complaints: Array.isArray(parsed.complaints) && parsed.complaints.length ? parsed.complaints : def.complaints,
+          clusters: Array.isArray(parsed.clusters) && parsed.clusters.length ? parsed.clusters : def.clusters,
+          interventions: Array.isArray(parsed.interventions) && parsed.interventions.length ? parsed.interventions : def.interventions,
+        };
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        const toPersist = {
+          activeTab: state.activeTab,
+          sidebarCollapsed: state.sidebarCollapsed,
+          filters: state.filters,
+          complaintFilters: state.complaintFilters,
+          selectedClusterId: state.selectedClusterId,
+          aiConfig: {
+            provider: state.aiConfig.provider,
+            apiKey: state.aiConfig.apiKey,
+            model: state.aiConfig.model,
+            lastAnalysis: state.aiConfig.lastAnalysis,
+          },
+          complaints: state.complaints,
+          clusters: state.clusters,
+          interventions: state.interventions,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
+      } catch (e) {
+        console.warn('Could not persist state:', e);
+      }
+    }
+
+    function updateState(updater, shouldSave = true) {
+      if (typeof updater === 'function') {
+        updater(state);
+      } else {
+        Object.assign(state, updater);
+      }
+      if (shouldSave) saveState();
+      render();
+    }
+
+    // =========================================================================
+    // MODULAR AI & SIMULATED ROOT-CAUSE INTELLIGENCE ENGINE
+    // =========================================================================
+
+    function tokenize(text) {
+      return (text || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length > 2 && !['the', 'and', 'for', 'with', 'from', 'that', 'this', 'are', 'was', 'has', 'have', 'near', 'into'].includes(w));
+    }
+
+    function runSimulatedAnalysis(draft, existingComplaints, clusters) {
+      const combined = `${draft.title || ''} ${draft.description || ''} ${draft.location || ''}`.toLowerCase();
+      const draftTokens = new Set(tokenize(combined));
+
+      // Infer category & department if left general or matched strongly
+      let category = draft.category || 'Water Supply & Pressure';
+      let department = draft.department || 'Municipal Water Services';
+      let priority = draft.priority || 'Medium';
+
+      const rules = [
+        {
+          keywords: ['water', 'pressure', 'cutoff', 'cutoffs', 'supply', 'tap', 'valve', 'northcrest', 'trickle', 'flow'],
+          category: 'Water Supply & Pressure',
+          department: 'Municipal Water Services',
+          clusterId: 'CLU-101',
+          rootCause: 'District pressure-reducing valve or feeder throttling under morning demand peak (hypothesis).',
+          actions: ['Inspect DMA-04 pressure & valve logs', 'Verify morning peak supply window'],
+          investigation: 'Confirm SCADA pressure telemetry and check adjacent feeder valves before concluding.',
+        },
+        {
+          keywords: ['pothole', 'potholes', 'road', 'asphalt', 'bridge', 'drain', 'runoff', 'flooding', 'crater', 'harbor', 'port access'],
+          category: 'Road Surface & Drainage',
+          department: 'Roads & Infrastructure',
+          clusterId: 'CLU-102',
+          rootCause: 'Surface runoff accumulation and sub-base moisture weakening under repeated axle loads (hypothesis).',
+          actions: ['Clear nearby curb scuppers/drains', 'Schedule pavement distress & drainage inspection'],
+          investigation: 'Check recent rainfall correlation and sub-base saturation before full resurfacing.',
+        },
+        {
+          keywords: ['voltage', 'power', 'outage', 'blackout', 'flicker', 'feeder', 'transformer', 'westgate', 'electricity', 'dimming'],
+          category: 'Grid Stability & Outages',
+          department: 'Electricity Services',
+          clusterId: 'CLU-103',
+          rootCause: 'Feeder load unbalance or transformer tap/neutral stress during peak load hours (hypothesis).',
+          actions: ['Run evening peak voltage & thermal check on feeder', 'Balance phase load across secondary circuits'],
+          investigation: 'Verify peak-hour load logs and inspect overhead splices/connections.',
+        },
+        {
+          keywords: ['garbage', 'waste', 'bin', 'bins', 'pickup', 'collection', 'odor', 'market', 'sanitation', 'leachate'],
+          category: 'Waste Collection & Hygiene',
+          department: 'Sanitation & Waste',
+          clusterId: 'CLU-104',
+          rootCause: 'Collection frequency or bin capacity misaligned with localized waste generation spikes (hypothesis).',
+          actions: ['Audit bin fill rates & route completion logs', 'Add peak-day collection pass or extra bin capacity'],
+          investigation: 'Check route GPS timestamps and local stall/household generation changes.',
+        },
+        {
+          keywords: ['bus', 'route 14', 'schedule', 'late', 'bunching', 'headway', 'transit', 'hub', 'commute'],
+          category: 'Transit Reliability & Routing',
+          department: 'Public Transport',
+          clusterId: 'CLU-105',
+          rootCause: 'Corridor congestion and dwell variability causing headway drift and bus bunching (hypothesis).',
+          actions: ['Compare AVL actual vs. scheduled headways', 'Apply timing-point holding/spacing controls'],
+          investigation: 'Review morning peak traffic bottlenecks and terminal dispatch intervals.',
+        },
+      ];
+
+      let bestRule = null;
+      let bestScore = 0;
+
+      for (const r of rules) {
+        const hits = r.keywords.filter((k) => combined.includes(k)).length;
+        if (hits > bestScore) {
+          bestScore = hits;
+          bestRule = r;
+        }
+      }
+
+      if (bestRule && bestScore > 0) {
+        if (!draft.category) category = bestRule.category;
+        if (!draft.department) department = bestRule.department;
+      }
+
+      // Priority heuristic if not explicitly overridden
+      if (!draft.priority) {
+        if (combined.includes('emergency') || combined.includes('flood') || combined.includes('cutoffs') || combined.includes('dangerous') || combined.includes('crater')) {
+          priority = 'High';
+        } else if (bestScore >= 2) {
+          priority = 'High';
+        } else {
+          priority = 'Medium';
+        }
+      }
+
+      // Find similar existing complaints using token overlap + department/location bonus
+      const scoredComplaints = existingComplaints
+        .map((c) => {
+          const cTokens = new Set(tokenize(`${c.title} ${c.description} ${c.location}`));
+          let overlap = 0;
+          draftTokens.forEach((t) => {
+            if (cTokens.has(t)) overlap++;
+          });
+          if (c.department === department) overlap += 1.5;
+          if (draft.location && c.location && c.location.toLowerCase().includes(draft.location.toLowerCase().split(',')[0].trim())) {
+            overlap += 2.5;
+          }
+          return { complaint: c, score: overlap };
+        })
+        .filter((x) => x.score >= 2.5)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4);
+
+      const relatedIds = scoredComplaints.map((x) => x.complaint.id);
+      const matchedCluster = bestScore >= 2 && bestRule
+        ? clusters.find((cl) => cl.id === bestRule.clusterId) || null
+        : null;
+
+      const confidence = bestScore >= 3 ? 81 : bestScore === 2 ? 70 : 54;
+
+      return {
+        mode: 'Simulated Local Engine',
+        isSimulated: true,
+        category,
+        department,
+        priority,
+        shortSummary: (draft.description || draft.title || '').slice(0, 130) + ((draft.description || '').length > 130 ? '…' : ''),
+        relatedComplaintIds: relatedIds,
+        matchedClusterId: matchedCluster ? matchedCluster.id : null,
+        likelyRootCause: bestRule
+          ? bestRule.rootCause
+          : 'Insufficient pattern match yet; requires multi-report correlation before forming a strong root-cause hypothesis (hypothesis).',
+        evidence: [
+          `Matched ${bestScore} domain/location signal(s) against existing records (${relatedIds.length} similar complaint(s) found).`,
+          `Assigned department: ${department} | Category: ${category}.`,
+        ],
+        confidence,
+        recommendedActions: bestRule
+          ? bestRule.actions
+          : ['Log ticket in queue and monitor for repeat reports in the same location/service area'],
+        furtherInvestigationNeeded: bestRule
+          ? bestRule.investigation
+          : 'Collect additional field details and verify if recurring incidents emerge over 7–14 days.',
+      };
+    }
+
+    async function analyzeComplaintWithGemini(draft, apiKey, model, existingComplaints, clusters) {
+      const compactExisting = existingComplaints.slice(0, 25).map((c) => ({
+        id: c.id,
+        title: c.title,
+        department: c.department,
+        category: c.category,
+        location: c.location,
+        clusterId: c.clusterId,
+      }));
+      const compactClusters = clusters.map((cl) => ({
+        id: cl.id,
+        title: cl.title,
+        department: cl.department,
+        likelyRootCause: cl.likelyRootCause,
+      }));
+
+      const prompt = `You are GrievanceLens AI, a municipal root-cause analyst. Analyze this new complaint and return strict JSON matching the schema.
+Be transparent and never state an unverified hypothesis as proven fact.
+
+New Complaint:
+Title: ${draft.title}
+Description: ${draft.description}
+Location: ${draft.location || 'Unspecified'}
+User Selected Category: ${draft.category || 'Auto'}
+User Selected Department: ${draft.department || 'Auto'}
+User Selected Priority: ${draft.priority || 'Auto'}
+
+Existing Complaints Sample:
+${JSON.stringify(compactExisting)}
+
+Known Clusters:
+${JSON.stringify(compactClusters)}
+
+Return ONLY valid JSON with keys:
+- category (string)
+- department (string)
+- priority ("Critical" | "High" | "Medium" | "Low")
+- shortSummary (string)
+- relatedComplaintIds (array of string IDs)
+- matchedClusterId (string or null)
+- likelyRootCause (string - explicitly framed as a hypothesis)
+- evidence (array of strings - factual observations only)
+- confidence (number 0-100)
+- recommendedActions (array of strings)
+- furtherInvestigationNeeded (string)`;
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const cleaned = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+
+      return {
+        mode: `Live Gemini (${model || 'gemini-2.5-flash'})`,
+        isSimulated: false,
+        category: parsed.category || draft.category || 'Water Supply & Pressure',
+        department: parsed.department || draft.department || 'Municipal Water Services',
+        priority: PRIORITIES.includes(parsed.priority) ? parsed.priority : (draft.priority || 'Medium'),
+        shortSummary: parsed.shortSummary || draft.title,
+        relatedComplaintIds: Array.isArray(parsed.relatedComplaintIds) ? parsed.relatedComplaintIds : [],
+        matchedClusterId: parsed.matchedClusterId || null,
+        likelyRootCause: parsed.likelyRootCause || 'Requires field verification.',
+        evidence: Array.isArray(parsed.evidence) ? parsed.evidence : ['Submitted complaint record analyzed.'],
+        confidence: typeof parsed.confidence === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.confidence))) : 72,
+        recommendedActions: Array.isArray(parsed.recommendedActions) ? parsed.recommendedActions : ['Review and assign to department lead'],
+        furtherInvestigationNeeded: parsed.furtherInvestigationNeeded || 'Verify field conditions and telemetry.',
+      };
+    }
+
+    async function runComplaintIntelligence(draft) {
+      const { provider, apiKey, model } = state.aiConfig;
+      if (provider === 'gemini' && apiKey && apiKey.trim().length > 10) {
+        try {
+          return await analyzeComplaintWithGemini(draft, apiKey.trim(), model, state.complaints, state.clusters);
+        } catch (err) {
+          console.warn('Gemini call failed, falling back to simulated engine:', err);
+          const fallback = runSimulatedAnalysis(draft, state.complaints, state.clusters);
+          fallback.fallbackWarning = `Live API fallback (${err.message}). Showing simulated intelligence output.`;
+          return fallback;
+        }
+      }
+      return runSimulatedAnalysis(draft, state.complaints, state.clusters);
+    }
+
+    // =========================================================================
+    // FILTERING, ANALYTICS & CHART HELPERS
+    // =========================================================================
+
+    function getFilteredComplaints() {
+      const { dateRange, department, category, priority } = state.filters;
+      const q = (state.globalSearch || '').trim().toLowerCase();
+
+      // Anchor relative date filters against latest dataset date (2026-11-29) so demo data stays rich & predictable
+      const anchor = new Date('2026-11-29T23:59:59Z').getTime();
+      const dayMs = 86400000;
+
+      return state.complaints.filter((c) => {
+        if (department !== 'ALL' && c.department !== department) return false;
+        if (category !== 'ALL' && c.category !== category) return false;
+        if (priority !== 'ALL' && c.priority !== priority) return false;
+
+        if (dateRange !== 'all') {
+          const days = dateRange === '7d' ? 7 : dateRange === '14d' ? 14 : 30;
+          const cTime = new Date(`${c.date}T12:00:00Z`).getTime();
+          if (anchor - cTime > days * dayMs) return false;
+        }
+
+        if (q) {
+          const hay = `${c.id} ${c.title} ${c.description} ${c.department} ${c.category} ${c.location} ${c.status} ${c.priority}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function computeDashboardMetrics(filteredComplaints) {
+      const total = filteredComplaints.length;
+      const resolved = filteredComplaints.filter((c) => c.status === 'Resolved').length;
+      const highPriority = filteredComplaints.filter((c) => (c.priority === 'Critical' || c.priority === 'High') && c.status !== 'Resolved').length;
+
+      const resolvedWithHours = filteredComplaints.filter((c) => c.status === 'Resolved' && typeof c.resolutionHours === 'number');
+      const avgResolutionHours = resolvedWithHours.length
+        ? (resolvedWithHours.reduce((acc, c) => acc + c.resolutionHours, 0) / resolvedWithHours.length).toFixed(1)
+        : '—';
+
+      // Active clusters that have at least 1 complaint in filtered set
+      const activeClusterIds = new Set(filteredComplaints.map((c) => c.clusterId).filter(Boolean));
+      const activeClusters = state.clusters.filter((cl) => activeClusterIds.has(cl.id));
+
+      // Volume over time grouped by week buckets
+      const buckets = [
+        { label: 'Oct W1', start: '2026-10-01', end: '2026-10-07', total: 0, clustered: 0 },
+        { label: 'Oct W2', start: '2026-10-08', end: '2026-10-14', total: 0, clustered: 0 },
+        { label: 'Oct W3-4', start: '2026-10-15', end: '2026-10-31', total: 0, clustered: 0 },
+        { label: 'Nov W1', start: '2026-11-01', end: '2026-11-07', total: 0, clustered: 0 },
+        { label: 'Nov W2', start: '2026-11-08', end: '2026-11-14', total: 0, clustered: 0 },
+        { label: 'Nov W3', start: '2026-11-15', end: '2026-11-21', total: 0, clustered: 0 },
+        { label: 'Nov W4', start: '2026-11-22', end: '2026-11-30', total: 0, clustered: 0 },
+      ];
+
+      filteredComplaints.forEach((c) => {
+        const b = buckets.find((bk) => c.date >= bk.start && c.date <= bk.end);
+        if (b) {
+          b.total += 1;
+          if (c.clusterId) b.clustered += 1;
+        }
+      });
+
+      const byCategory = CATEGORIES.map((cat) => ({
+        label: cat,
+        count: filteredComplaints.filter((c) => c.category === cat).length,
+      })).sort((a, b) => b.count - a.count);
+
+      const byDepartment = DEPARTMENTS.map((dept) => {
+        const rows = filteredComplaints.filter((c) => c.department === dept);
+        return {
+          label: dept,
+          total: rows.length,
+          open: rows.filter((r) => r.status !== 'Resolved').length,
+          resolved: rows.filter((r) => r.status === 'Resolved').length,
+        };
+      }).sort((a, b) => b.total - a.total);
+
+      const byPriority = PRIORITIES.map((p) => ({
+        label: p,
+        count: filteredComplaints.filter((c) => c.priority === p).length,
+      }));
+
+      return {
+        total,
+        resolved,
+        resolutionRate: total ? Math.round((resolved / total) * 100) : 0,
+        recurringClustersCount: activeClusters.length,
+        activeClusters,
+        highPriority,
+        avgResolutionHours,
+        buckets,
+        byCategory,
+        byDepartment,
+        byPriority,
+      };
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function priorityBadge(priority) {
+      const map = {
+        Critical: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+        High: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+        Medium: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+        Low: 'bg-slate-500/15 text-slate-300 border-slate-500/35',
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${map[priority] || map.Medium}">${escapeHtml(priority)}</span>`;
+    }
+
+    function statusBadge(status) {
+      const map = {
+        Open: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
+        Investigating: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+        'In Progress': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+        Resolved: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${map[status] || map.Open}">${escapeHtml(status)}</span>`;
+    }
+
+    function interventionStatusBadge(status) {
+      const map = {
+        Proposed: 'bg-violet-500/15 text-violet-300 border-violet-500/35',
+        Approved: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+        'In Progress': 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+        Completed: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${map[status] || map.Proposed}">${escapeHtml(status)}</span>`;
+    }
+
+    // =========================================================================
+    // SVG VISUALIZATIONS
+    // =========================================================================
+
+    function renderVolumeTrendSvg(buckets) {
+      const width = 620;
+      const height = 220;
+      const padL = 38;
+      const padR = 16;
+      const padT = 18;
+      const padB = 34;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+
+      const maxVal = Math.max(4, ...buckets.map((b) => b.total));
+      const stepX = buckets.length > 1 ? plotW / (buckets.length - 1) : plotW;
+
+      const ptsTotal = buckets.map((b, i) => {
+        const x = padL + i * stepX;
+        const y = padT + plotH - (b.total / maxVal) * plotH;
+        return { x, y, ...b };
+      });
+
+      const ptsCluster = buckets.map((b, i) => {
+        const x = padL + i * stepX;
+        const y = padT + plotH - (b.clustered / maxVal) * plotH;
+        return { x, y, ...b };
+      });
+
+      const linePath = ptsTotal.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${ptsTotal[ptsTotal.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${ptsTotal[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+      const clusterLine = ptsCluster.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+
+      const gridTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+        const y = padT + plotH - t * plotH;
+        const val = Math.round(t * maxVal);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3 3" />
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">${val}</text>
+        `;
+      }).join('');
+
+      const xLabels = ptsTotal.map((p) => `
+        <text x="${p.x.toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="#94a3b8" font-size="10">${escapeHtml(p.label)}</text>
+      `).join('');
+
+      const dots = ptsTotal.map((p, i) => `
+        <g>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#10b981" stroke="#060b14" stroke-width="1.5" />
+          <circle cx="${ptsCluster[i].x.toFixed(1)}" cy="${ptsCluster[i].y.toFixed(1)}" r="3.5" fill="#22d3ee" stroke="#060b14" stroke-width="1.5" />
+        </g>
+      `).join('');
+
+      return `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-56 overflow-visible">
+          <defs>
+            <linearGradient id="emeraldArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#10b981" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#10b981" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${gridTicks}
+          <path d="${areaPath}" fill="url(#emeraldArea)" />
+          <path d="${linePath}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${clusterLine}" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round" />
+          ${dots}
+          ${xLabels}
+        </svg>
+      `;
+    }
+
+    function renderCategoryDonutSvg(byCategory) {
+      const total = byCategory.reduce((s, item) => s + item.count, 0);
+      const colors = ['#10b981', '#22d3ee', '#a78bfa', '#f59e0b', '#fb7185', '#64748b'];
+      const r = 56;
+      const cx = 74;
+      const cy = 74;
+      const circ = 2 * Math.PI * r;
+
+      let offset = 0;
+      const segments = byCategory.map((item, idx) => {
+        if (!total || !item.count) return '';
+        const frac = item.count / total;
+        const dash = frac * circ;
+        const seg = `
+          <circle
+            cx="${cx}" cy="${cy}" r="${r}"
+            fill="transparent"
+            stroke="${colors[idx % colors.length]}"
+            stroke-width="16"
+            stroke-dasharray="${dash.toFixed(1)} ${(circ - dash).toFixed(1)}"
+            stroke-dashoffset="${(-offset).toFixed(1)}"
+            transform="rotate(-90 ${cx} ${cy})"
+          />
+        `;
+        offset += dash;
+        return seg;
+      }).join('');
+
+      const legend = byCategory.map((item, idx) => {
+        const pct = total ? Math.round((item.count / total) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between gap-2 text-xs py-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[idx % colors.length]}"></span>
+              <span class="text-slate-300 truncate">${escapeHtml(item.label)}</span>
+            </div>
+            <span class="font-mono text-slate-400 shrink-0">${item.count} <span class="text-slate-500">(${pct}%)</span></span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <svg viewBox="0 0 148 148" class="w-36 h-36 shrink-0">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="transparent" stroke="rgba(148,163,184,0.12)" stroke-width="16" />
+            ${segments}
+            <text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="#f8fafc" font-size="18" font-weight="700" font-family="JetBrains Mono">${total}</text>
+            <text x="${cx}" y="${cy + 13}" text-anchor="middle" fill="#94a3b8" font-size="9" letter-spacing="0.06em">TICKETS</text>
+          </svg>
+          <div class="flex-1 w-full divide-y divide-slate-800/70">
+            ${legend}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBeforeAfterSvg(intervention) {
+      const before = Number(intervention.beforeWeeklyAvg || 0);
+      const after = Number(intervention.afterWeeklyAvg || 0);
+      const maxVal = Math.max(3, before, after) * 1.25;
+      const pctChange = before > 0 ? Math.round(((after - before) / before) * 100) : 0;
+
+      const bHeight = Math.max(6, (before / maxVal) * 110);
+      const aHeight = Math.max(6, (after / maxVal) * 110);
+
+      return `
+        <div class="glass-subtle rounded-xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-300">Weekly Avg. Complaints (Before vs. After)</span>
+            <span class="text-xs font-mono px-2 py-0.5 rounded ${pctChange <= 0 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">
+              ${pctChange > 0 ? '+' : ''}${pctChange}% delta
+            </span>
+          </div>
+          <svg viewBox="0 0 260 142" class="w-full h-32">
+            <line x1="24" y1="122" x2="236" y2="122" stroke="rgba(148,163,184,0.22)" stroke-width="1" />
+            <!-- Before Bar -->
+            <rect x="56" y="${(122 - bHeight).toFixed(1)}" width="46" height="${bHeight.toFixed(1)}" rx="6" fill="#a78bfa" fill-opacity="0.85" />
+            <text x="79" y="${(115 - bHeight).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="JetBrains Mono">${before.toFixed(1)}/wk</text>
+            <text x="79" y="136" text-anchor="middle" fill="#94a3b8" font-size="10">Before</text>
+            <!-- After Bar -->
+            <rect x="158" y="${(122 - aHeight).toFixed(1)}" width="46" height="${aHeight.toFixed(1)}" rx="6" fill="#10b981" fill-opacity="0.9" />
+            <text x="181" y="${(115 - aHeight).toFixed(1)}" text-anchor="middle" fill="#a7f3d0" font-size="11" font-family="JetBrains Mono">${after.toFixed(1)}/wk</text>
+            <text x="181" y="136" text-anchor="middle" fill="#94a3b8" font-size="10">After / Current</text>
+          </svg>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // PAGE RENDERERS
+    // =========================================================================
+
+    function renderOverview(filteredComplaints, metrics) {
+      const topClusters = [...state.clusters]
+        .sort((a, b) => b.impactScore - a.impactScore)
+        .slice(0, 4);
+
+      const topInterventions = state.interventions.slice(0, 3);
+
+      const deptBars = metrics.byDepartment.map((d) => {
+        const pct = metrics.total ? Math.round((d.total / metrics.total) * 100) : 0;
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="text-slate-200 font-medium">${escapeHtml(d.label)}</span>
+              <span class="font-mono text-slate-400">${d.total} <span class="text-emerald-400">(${d.resolved} res)</span></span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const priorityBlocks = metrics.byPriority.map((p) => {
+        const pct = metrics.total ? Math.round((p.count / metrics.total) * 100) : 0;
+        const barColor =
+          p.label === 'Critical' ? 'bg-rose-500' :
+          p.label === 'High' ? 'bg-amber-400' :
+          p.label === 'Medium' ? 'bg-cyan-400' : 'bg-slate-400';
+        return `
+          <div class="glass-subtle rounded-xl p-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${barColor}"></span>
+                <span class="text-sm font-medium text-slate-200">${escapeHtml(p.label)}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">${pct}% of filtered volume</p>
+            </div>
+            <span class="text-xl font-bold font-mono text-white">${p.count}</span>
+          </div>
+        `;
+      }).join('');
+
+      const clusterCards = topClusters.map((cl) => {
+        const linkedCount = state.complaints.filter((c) => c.clusterId === cl.id).length;
+        return `
+          <div class="glass-card rounded-2xl p-5 flex flex-col justify-between hover:border-emerald-500/40 transition">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-500/25 px-2 py-0.5 rounded">${escapeHtml(cl.id)}</span>
+                  ${priorityBadge(cl.severity)}
+                </div>
+                <span class="text-xs font-mono px-2 py-0.5 rounded ${cl.trendDirection === 'up' ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">
+                  ${escapeHtml(cl.trend)} trend
+                </span>
+              </div>
+              <h4 class="text-base font-semibold text-white leading-snug">${escapeHtml(cl.title)}</h4>
+              <p class="text-xs text-slate-400 mt-1">${escapeHtml(cl.department)} • <span class="text-slate-200 font-medium">${linkedCount} linked complaints</span></p>
+              <p class="text-xs text-slate-300 mt-3 leading-relaxed"><span class="text-violet-300 font-medium">Hypothesis:</span> ${escapeHtml(cl.likelyRootCause)}</p>
+            </div>
+            <div class="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-400 font-mono">Impact: <strong class="text-emerald-300">${cl.impactScore}/100</strong></span>
+              <button
+                data-investigate-cluster="${escapeHtml(cl.id)}"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 hover:bg-emerald-500/25 transition cursor-pointer"
+              >
+                Investigate Cluster →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const interventionItems = topInterventions.map((item) => {
+        const cl = state.clusters.find((c) => c.id === item.clusterId);
+        return `
+          <div class="glass-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${interventionStatusBadge(item.status)}
+                <span class="text-xs text-slate-400 font-mono">${escapeHtml(item.id)}</span>
+                ${cl ? `<span class="text-xs text-cyan-300">• ${escapeHtml(cl.title)}</span>` : ''}
+              </div>
+              <p class="text-sm font-medium text-white">${escapeHtml(item.title)}</p>
+              <p class="text-xs text-slate-400">${escapeHtml(item.recommendedAction)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                data-nav-tab="prevention"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+              >
+                Open Prevention
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-6">
+          <!-- Executive Filter Bar -->
+          <div class="glass-card rounded-2xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Executive Telemetry Filters</span>
+                <span class="text-xs text-slate-400">• KPIs & charts dynamically reflect active filters</span>
+              </div>
+              <button id="reset-dashboard-filters" class="text-xs text-cyan-300 hover:text-cyan-200 cursor-pointer">Reset filters</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Date Window</label>
+                <select id="filter-date-range" class="w-full bg-navy-900 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">
+                  <option value="all" ${state.filters.dateRange === 'all' ? 'selected' : ''}>All Recorded Dates (Oct–Nov 2026)</option>
+                  <option value="30d" ${state.filters.dateRange === '30d' ? 'selected' : ''}>Last 30 Days</option>
+                  <option value="14d" ${state.filters.dateRange === '14d' ? 'selected' : ''}>Last 14 Days</option>
+                  <option value="7d" ${state.filters.dateRange === '7d' ? 'selected' : ''}>Last 7 Days</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Department</label>
+                <select id="filter-department" class="w-full bg-navy-900 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">
+                  <option value="ALL">All Public Departments</option>
+                  ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}" ${state.filters.department === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Category</label>
+                <select id="filter-category" class="w-full bg-navy-900 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">
+                  <option value="ALL">All Complaint Categories</option>
+                  ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${state.filters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Priority</label>
+                <select id="filter-priority" class="w-full bg-navy-900 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-400">
+                  <option value="ALL">All Priority Levels</option>
+                  ${PRIORITIES.map((p) => `<option value="${escapeHtml(p)}" ${state.filters.priority === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-xs text-slate-400 font-medium">Total Complaints Received</p>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold font-mono text-white">${metrics.total}</span>
+                <span class="text-xs text-cyan-300 font-mono">${state.complaints.length} total store</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Across ${DEPARTMENTS.length} municipal service divisions</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-xs text-slate-400 font-medium">Resolved Complaints</p>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold font-mono text-emerald-300">${metrics.resolved}</span>
+                <span class="text-xs font-mono text-emerald-400">${metrics.resolutionRate}% closed</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Verified closed or field-completed tickets</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-xs text-slate-400 font-medium">Recurring Complaint Clusters</p>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold font-mono text-violet-300">${metrics.recurringClustersCount}</span>
+                <span class="text-xs font-mono text-violet-300">${state.clusters.length} seeded</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Multi-report systemic patterns in view</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-xs text-slate-400 font-medium">Open High / Critical Issues</p>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold font-mono text-amber-300">${metrics.highPriority}</span>
+                <span class="text-xs font-mono text-rose-300">Active triage</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Unresolved Critical & High severity items</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-xs text-slate-400 font-medium">Avg. Resolution Time</p>
+              <div class="mt-2 flex items-baseline justify-between">
+                <span class="text-2xl font-bold font-mono text-cyan-300">${metrics.avgResolutionHours}${metrics.avgResolutionHours !== '—' ? 'h' : ''}</span>
+                <span class="text-xs font-mono text-slate-400">Closed tickets</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5">Mean turnaround
