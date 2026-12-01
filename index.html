@@ -1716,4 +1716,1614 @@ Return ONLY valid JSON with keys:
                 <span class="text-2xl font-bold font-mono text-cyan-300">${metrics.avgResolutionHours}${metrics.avgResolutionHours !== '—' ? 'h' : ''}</span>
                 <span class="text-xs font-mono text-slate-400">Closed tickets</span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-1.5">Mean turnaround
+              <p class="text-[11px] text-slate-400 mt-1.5">Mean turnaround from intake to resolution</p>
+            </div>
+          </div>
+
+          <!-- Primary Charts Row -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 glass-card rounded-2xl p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-white">Complaint Volume & Recurring Cluster Trend</h3>
+                  <p class="text-xs text-slate-400">Weekly complaint intake vs. clustered systemic complaints</p>
+                </div>
+                <div class="flex items-center gap-4 text-xs">
+                  <span class="flex items-center gap-1.5 text-emerald-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>All Complaints</span>
+                  <span class="flex items-center gap-1.5 text-cyan-300"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>Clustered</span>
+                </div>
+              </div>
+              ${renderVolumeTrendSvg(metrics.buckets)}
+            </div>
+
+            <div class="xl:col-span-5 glass-card rounded-2xl p-5">
+              <div class="mb-3">
+                <h3 class="text-sm font-semibold text-white">Complaint Distribution by Category</h3>
+                <p class="text-xs text-slate-400">Share across service problem domains</p>
+              </div>
+              ${renderCategoryDonutSvg(metrics.byCategory)}
+            </div>
+          </div>
+
+          <!-- Secondary Breakdown Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 glass-card rounded-2xl p-5">
+              <div class="mb-4">
+                <h3 class="text-sm font-semibold text-white">Department-Wise Complaint Distribution</h3>
+                <p class="text-xs text-slate-400">Total tickets and resolved counts by public agency</p>
+              </div>
+              <div class="space-y-3">
+                ${deptBars}
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 glass-card rounded-2xl p-5">
+              <div class="mb-4">
+                <h3 class="text-sm font-semibold text-white">Priority Distribution</h3>
+                <p class="text-xs text-slate-400">Severity mix across active filtered records</p>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                ${priorityBlocks}
+              </div>
+            </div>
+          </div>
+
+          <!-- Critical Systemic Issues -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-semibold text-white">Critical Systemic Issues</h3>
+                <p class="text-xs text-slate-400">Top recurring complaint clusters ranked by systemic impact score</p>
+              </div>
+              <button data-nav-tab="root-cause" class="text-xs font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer">
+                Explore Root-Cause Workspace →
+              </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              ${clusterCards}
+            </div>
+          </div>
+
+          <!-- Recommended Interventions -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-semibold text-white">Recommended Interventions</h3>
+                <p class="text-xs text-slate-400">Preventive actions linked to identified root-cause clusters</p>
+              </div>
+              <button data-nav-tab="prevention" class="text-xs font-medium text-cyan-300 hover:text-cyan-200 cursor-pointer">
+                Manage Prevention Center →
+              </button>
+            </div>
+            <div class="space-y-2.5">
+              ${interventionItems}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderComplaintsPage() {
+      const cf = state.complaintFilters;
+      const q = (cf.search || state.globalSearch || '').trim().toLowerCase();
+
+      let list = state.complaints.filter((c) => {
+        if (cf.category !== 'ALL' && c.category !== cf.category) return false;
+        if (cf.status !== 'ALL' && c.status !== cf.status) return false;
+        if (cf.priority !== 'ALL' && c.priority !== cf.priority) return false;
+        if (cf.department !== 'ALL' && c.department !== cf.department) return false;
+        if (cf.clusterOnly === 'CLUSTERED' && !c.clusterId) return false;
+        if (cf.clusterOnly === 'UNCLUSTERED' && c.clusterId) return false;
+        if (cf.clusterOnly && cf.clusterOnly.startsWith('CLU-') && c.clusterId !== cf.clusterOnly) return false;
+        if (q) {
+          const hay = `${c.id} ${c.title} ${c.description} ${c.location} ${c.department} ${c.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const prioRank = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+      list = [...list].sort((a, b) => {
+        switch (cf.sortBy) {
+          case 'date_asc': return a.date.localeCompare(b.date);
+          case 'priority_desc': return (prioRank[b.priority] || 0) - (prioRank[a.priority] || 0);
+          case 'id_asc': return a.id.localeCompare(b.id);
+          case 'date_desc':
+          default: return b.date.localeCompare(a.date);
+        }
+      });
+
+      const selectedComplaint = state.complaints.find((c) => c.id === state.selectedComplaintId) || null;
+      const editingComplaint = state.complaints.find((c) => c.id === state.editingComplaintId) || null;
+      const deletingComplaint = state.complaints.find((c) => c.id === state.deleteConfirmId) || null;
+
+      const rowsHtml = list.length
+        ? list.map((c) => {
+            const cl = state.clusters.find((x) => x.id === c.clusterId);
+            return `
+              <tr class="border-b border-slate-800/70 hover:bg-slate-800/35 transition">
+                <td class="py-3 px-3 font-mono text-xs text-cyan-300 whitespace-nowrap">${escapeHtml(c.id)}</td>
+                <td class="py-3 px-3">
+                  <button data-view-complaint="${escapeHtml(c.id)}" class="text-left group cursor-pointer">
+                    <div class="text-xs font-semibold text-white group-hover:text-emerald-300 transition">${escapeHtml(c.title)}</div>
+                    <div class="text-[11px] text-slate-400 line-clamp-1 mt-0.5">${escapeHtml(c.description)}</div>
+                  </button>
+                </td>
+                <td class="py-3 px-3 text-xs text-slate-300 whitespace-nowrap">${escapeHtml(c.department)}</td>
+                <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${escapeHtml(c.location)}</td>
+                <td class="py-3 px-3 text-xs font-mono text-slate-400 whitespace-nowrap">${escapeHtml(c.date)}</td>
+                <td class="py-3 px-3 whitespace-nowrap">${priorityBadge(c.priority)}</td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <select data-quick-status="${escapeHtml(c.id)}" class="bg-navy-900 border border-slate-700/80 rounded-md px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-emerald-400">
+                    ${STATUSES.map((st) => `<option value="${st}" ${c.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                  </select>
+                </td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  ${cl
+                    ? `<button data-investigate-cluster="${escapeHtml(cl.id)}" class="text-[11px] font-mono px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-500/30 hover:bg-violet-500/25 cursor-pointer">${escapeHtml(cl.id)}</button>`
+                    : `<span class="text-[11px] text-slate-500">Standalone</span>`
+                  }
+                </td>
+                <td class="py-3 px-3 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1.5">
+                    <button data-view-complaint="${escapeHtml(c.id)}" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">View</button>
+                    <button data-edit-complaint="${escapeHtml(c.id)}" class="px-2 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 cursor-pointer">Edit</button>
+                    <button data-delete-complaint="${escapeHtml(c.id)}" class="px-2 py-1 rounded text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 cursor-pointer">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')
+        : `
+          <tr>
+            <td colspan="9" class="py-12 text-center text-sm text-slate-400">
+              No complaints match your current search or filter criteria.
+            </td>
+          </tr>
+        `;
+
+      const detailDrawer = selectedComplaint ? (() => {
+        const cl = state.clusters.find((x) => x.id === selectedComplaint.clusterId);
+        const related = state.complaints.filter((item) =>
+          item.id !== selectedComplaint.id &&
+          ((selectedComplaint.clusterId && item.clusterId === selectedComplaint.clusterId) || item.category === selectedComplaint.category)
+        ).slice(0, 4);
+
+        return `
+          <div class="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs flex justify-end">
+            <div class="w-full max-w-xl bg-navy-900 border-l border-slate-700/80 h-full overflow-y-auto p-6 space-y-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono text-xs text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded">${escapeHtml(selectedComplaint.id)}</span>
+                    ${priorityBadge(selectedComplaint.priority)}
+                    ${statusBadge(selectedComplaint.status)}
+                  </div>
+                  <h3 class="text-lg font-bold text-white mt-2">${escapeHtml(selectedComplaint.title)}</h3>
+                </div>
+                <button id="close-detail-drawer" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer">✕ Close</button>
+              </div>
+
+              <div class="glass-subtle rounded-xl p-4 space-y-2 text-xs">
+                <p class="text-slate-200 leading-relaxed">${escapeHtml(selectedComplaint.description)}</p>
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-slate-400">
+                  <div>Department: <span class="text-slate-200">${escapeHtml(selectedComplaint.department)}</span></div>
+                  <div>Category: <span class="text-slate-200">${escapeHtml(selectedComplaint.category)}</span></div>
+                  <div>Location: <span class="text-slate-200">${escapeHtml(selectedComplaint.location)}</span></div>
+                  <div>Date: <span class="text-slate-200 font-mono">${escapeHtml(selectedComplaint.date)}</span></div>
+                </div>
+              </div>
+
+              ${cl ? `
+                <div class="glass-subtle rounded-xl p-4 border-violet-500/30 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-violet-300">Linked Recurring Cluster: ${escapeHtml(cl.id)}</span>
+                    <button data-investigate-cluster="${escapeHtml(cl.id)}" class="text-xs text-emerald-300 hover:underline cursor-pointer">Investigate Root Cause →</button>
+                  </div>
+                  <p class="text-sm font-medium text-white">${escapeHtml(cl.title)}</p>
+                  <p class="text-xs text-slate-300">${escapeHtml(cl.likelyRootCause)}</p>
+                </div>
+              ` : `<p class="text-xs text-slate-400">Not currently assigned to a multi-report cluster.</p>`}
+
+              <div class="space-y-2">
+                <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Related Complaints (${related.length})</h4>
+                <div class="space-y-2">
+                  ${related.map((r) => `
+                    <button data-view-complaint="${escapeHtml(r.id)}" class="w-full text-left glass-subtle hover:border-cyan-500/40 rounded-xl p-3 transition cursor-pointer">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-mono text-cyan-300">${escapeHtml(r.id)}</span>
+                        <span class="text-slate-400 font-mono">${escapeHtml(r.date)}</span>
+                      </div>
+                      <p class="text-xs font-medium text-white mt-1">${escapeHtml(r.title)}</p>
+                      <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(r.location)}</p>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      })() : '';
+
+      const editModal = editingComplaint ? `
+        <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="w-full max-w-lg glass-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-bold text-white">Edit Complaint <span class="font-mono text-cyan-300">${escapeHtml(editingComplaint.id)}</span></h3>
+              <button id="cancel-edit-complaint" class="text-xs text-slate-400 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <form id="edit-complaint-form" class="space-y-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Title</label>
+                <input name="title" value="${escapeHtml(editingComplaint.title)}" required class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Description</label>
+                <textarea name="description" rows="3" required class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">${escapeHtml(editingComplaint.description)}</textarea>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Department</label>
+                  <select name="department" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                    ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}" ${editingComplaint.department === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Category</label>
+                  <select name="category" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                    ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${editingComplaint.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Priority</label>
+                  <select name="priority" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                    ${PRIORITIES.map((p) => `<option value="${p}" ${editingComplaint.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-400 mb-1">Status</label>
+                  <select name="status" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                    ${STATUSES.map((s) => `<option value="${s}" ${editingComplaint.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">Location / Service Area</label>
+                <input name="location" value="${escapeHtml(editingComplaint.location)}" required class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-edit-complaint-2" class="px-3.5 py-2 rounded-lg text-xs bg-slate-800 text-slate-300 cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 cursor-pointer">Save Changes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ` : '';
+
+      const deleteModal = deletingComplaint ? `
+        <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div class="w-full max-w-md glass-card rounded-2xl p-6 space-y-4">
+            <h3 class="text-base font-bold text-white">Confirm Complaint Deletion</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Are you sure you want to permanently remove <span class="font-mono text-cyan-300">${escapeHtml(deletingComplaint.id)}</span>
+              ("<strong>${escapeHtml(deletingComplaint.title)}</strong>")? Dashboard metrics and cluster counts will recalculate immediately.
+            </p>
+            <div class="flex justify-end gap-2">
+              <button id="cancel-delete-complaint" class="px-3.5 py-2 rounded-lg text-xs bg-slate-800 text-slate-300 cursor-pointer">Keep Record</button>
+              <button id="confirm-delete-complaint" data-id="${escapeHtml(deletingComplaint.id)}" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-500 text-white hover:bg-rose-400 cursor-pointer">Delete Permanently</button>
+            </div>
+          </div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="space-y-5">
+          <!-- Header & New Complaint CTA -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Complaint Management & AI Intake</h2>
+              <p class="text-xs text-slate-400">Search, filter, inspect, update status, or submit new complaints with automated root-cause analysis</p>
+            </div>
+            <button id="open-submit-modal" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-500 to-cyan-500 text-navy-950 hover:opacity-95 transition shadow-lg shadow-emerald-500/15 cursor-pointer">
+              + Submit & Analyze Complaint
+            </button>
+          </div>
+
+          <!-- Filter & Search Strip -->
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+              <input
+                id="cf-search"
+                type="text"
+                value="${escapeHtml(cf.search)}"
+                placeholder="Search ID, title, area..."
+                class="lg:col-span-2 bg-navy-900 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+              />
+              <select id="cf-department" class="bg-navy-900 border border-slate-700/80 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="ALL">All Departments</option>
+                ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}" ${cf.department === d ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+              </select>
+              <select id="cf-category" class="bg-navy-900 border border-slate-700/80 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="ALL">All Categories</option>
+                ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}" ${cf.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <select id="cf-status" class="bg-navy-900 border border-slate-700/80 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="ALL">All Statuses</option>
+                ${STATUSES.map((s) => `<option value="${s}" ${cf.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+              <select id="cf-priority" class="bg-navy-900 border border-slate-700/80 rounded-lg px-2.5 py-2 text-xs text-white">
+                <option value="ALL">All Priorities</option>
+                ${PRIORITIES.map((p) => `<option value="${p}" ${cf.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span>Cluster view:</span>
+                <select id="cf-cluster" class="bg-navy-900 border border-slate-700/80 rounded-md px-2 py-1 text-xs text-slate-200">
+                  <option value="ALL" ${cf.clusterOnly === 'ALL' ? 'selected' : ''}>All Records</option>
+                  <option value="CLUSTERED" ${cf.clusterOnly === 'CLUSTERED' ? 'selected' : ''}>In Recurring Cluster</option>
+                  <option value="UNCLUSTERED" ${cf.clusterOnly === 'UNCLUSTERED' ? 'selected' : ''}>Standalone / Unclustered</option>
+                  ${state.clusters.map((cl) => `<option value="${escapeHtml(cl.id)}" ${cf.clusterOnly === cl.id ? 'selected' : ''}>${escapeHtml(cl.id)} — ${escapeHtml(cl.title)}</option>`).join('')}
+                </select>
+                <span class="ml-2">Sort:</span>
+                <select id="cf-sort" class="bg-navy-900 border border-slate-700/80 rounded-md px-2 py-1 text-xs text-slate-200">
+                  <option value="date_desc" ${cf.sortBy === 'date_desc' ? 'selected' : ''}>Newest First</option>
+                  <option value="date_asc" ${cf.sortBy === 'date_asc' ? 'selected' : ''}>Oldest First</option>
+                  <option value="priority_desc" ${cf.sortBy === 'priority_desc' ? 'selected' : ''}>Highest Priority</option>
+                  <option value="id_asc" ${cf.sortBy === 'id_asc' ? 'selected' : ''}>Complaint ID</option>
+                </select>
+              </div>
+              <span class="font-mono text-slate-300">Showing ${list.length} of ${state.complaints.length} records</span>
+            </div>
+          </div>
+
+          <!-- Complaints Table -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 bg-navy-900/70 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="py-3 px-3">ID</th>
+                    <th class="py-3 px-3">Complaint</th>
+                    <th class="py-3 px-3">Department</th>
+                    <th class="py-3 px-3">Location</th>
+                    <th class="py-3 px-3">Date</th>
+                    <th class="py-3 px-3">Priority</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-3">Cluster</th>
+                    <th class="py-3 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          ${detailDrawer}
+          ${editModal}
+          ${deleteModal}
+        </div>
+      `;
+    }
+
+    function renderRootCausePage() {
+      const cluster = state.clusters.find((c) => c.id === state.selectedClusterId) || state.clusters[0];
+      const memberComplaints = state.complaints.filter((c) => c.clusterId === cluster.id);
+      const relatedInterventions = state.interventions.filter((i) => i.clusterId === cluster.id);
+
+      const clusterListHtml = state.clusters.map((cl) => {
+        const count = state.complaints.filter((c) => c.clusterId === cl.id).length;
+        const active = cl.id === cluster.id;
+        return `
+          <button
+            data-select-cluster="${escapeHtml(cl.id)}"
+            class="w-full text-left rounded-xl p-3.5 border transition cursor-pointer ${
+              active
+                ? 'bg-emerald-500/10 border-emerald-500/45 shadow-sm'
+                : 'glass-subtle hover:border-slate-600'
+            }"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs ${active ? 'text-emerald-300' : 'text-cyan-300'}">${escapeHtml(cl.id)}</span>
+              ${priorityBadge(cl.severity)}
+            </div>
+            <p class="text-xs font-semibold text-white mt-1.5 leading-snug">${escapeHtml(cl.title)}</p>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2">
+              <span>${count} complaints</span>
+              <span class="font-mono text-slate-300">Conf: ${cl.confidence}%</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const interventionLink = relatedInterventions[0]
+        ? `<span class="text-emerald-300 font-medium">${escapeHtml(relatedInterventions[0].title)}</span> (${escapeHtml(relatedInterventions[0].status)})`
+        : `<span class="text-slate-400">No intervention linked yet</span>`;
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-white">Root-Cause Intelligence Workspace</h2>
+              <p class="text-xs text-slate-400">Semantic & operational grouping — separating observed evidence from hypotheses and non-merged records</p>
+            </div>
+            <span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30">
+              Explainable Forensic Mode
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left Cluster Selector -->
+            <div class="lg:col-span-4 space-y-2.5">
+              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">Recurring Clusters (${state.clusters.length})</p>
+              ${clusterListHtml}
+            </div>
+
+            <!-- Right Investigation Workbench -->
+            <div class="lg:col-span-8 space-y-5">
+              <div class="glass-card rounded-2xl p-6 space-y-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono text-xs px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${escapeHtml(cluster.id)}</span>
+                      ${priorityBadge(cluster.severity)}
+                      <span class="text-xs font-mono text-slate-400">Impact Score: <strong class="text-white">${cluster.impactScore}/100</strong></span>
+                      <span class="text-xs font-mono text-slate-400">Confidence: <strong class="text-emerald-300">${cluster.confidence}%</strong></span>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mt-2">${escapeHtml(cluster.title)}</h3>
+                    <p class="text-xs text-slate-400 mt-1">
+                      ${escapeHtml(cluster.department)} • First reported <span class="font-mono text-slate-300">${escapeHtml(cluster.firstReported)}</span> • Latest <span class="font-mono text-slate-300">${escapeHtml(cluster.lastReported)}</span> • Trend <span class="font-mono text-amber-300">${escapeHtml(cluster.trend)}</span>
+                    </p>
+                  </div>
+                  <button
+                    data-create-intervention-for="${escapeHtml(cluster.id)}"
+                    class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 transition cursor-pointer"
+                  >
+                    + Create Preventive Action
+                  </button>
+                </div>
+
+                <p class="text-sm text-slate-200 leading-relaxed">${escapeHtml(cluster.summary)}</p>
+
+                <!-- Interactive 4-Stage Causal Chain -->
+                <div class="glass-subtle rounded-xl p-4">
+                  <p class="text-[11px] font-semibold uppercase tracking-wider text-cyan-300 mb-3">Interactive Causal Relationship Chain</p>
+                  <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div class="rounded-lg bg-navy-900/90 border border-slate-700/80 p-3">
+                      <div class="text-[10px] font-mono text-slate-400">1. COMPLAINT RECORDS</div>
+                      <div class="font-semibold text-white mt-1">${memberComplaints.length} Grouped Tickets</div>
+                      <div class="text-[11px] text-slate-400 mt-1">Varied phrasing, shared service context</div>
+                    </div>
+                    <div class="rounded-lg bg-navy-900/90 border border-cyan-500/30 p-3">
+                      <div class="text-[10px] font-mono text-cyan-300">2. RECURRING PATTERN</div>
+                      <div class="font-semibold text-white mt-1">${escapeHtml(cluster.trend)} Trajectory</div>
+                      <div class="text-[11px] text-slate-400 mt-1">${escapeHtml(cluster.category)}</div>
+                    </div>
+                    <div class="rounded-lg bg-navy-900/90 border border-violet-500/35 p-3">
+                      <div class="text-[10px] font-mono text-violet-300">3. LIKELY ROOT CAUSE</div>
+                      <div class="font-semibold text-violet-100 mt-1 line-clamp-2">${escapeHtml(cluster.likelyRootCause)}</div>
+                      <div class="text-[11px] text-violet-300/80 mt-1">Hypothesis (${cluster.confidence}% conf.)</div>
+                    </div>
+                    <div class="rounded-lg bg-navy-900/90 border border-emerald-500/35 p-3">
+                      <div class="text-[10px] font-mono text-emerald-300">4. PREVENTIVE ACTION</div>
+                      <div class="font-semibold text-emerald-100 mt-1 line-clamp-2">${interventionLink}</div>
+                      <button data-nav-tab="prevention" class="text-[11px] text-emerald-300 hover:underline mt-1 cursor-pointer">Track impact →</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Observed Evidence vs AI Hypothesis -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div class="glass-subtle rounded-xl p-4 space-y-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      <h4 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Observed Empirical Evidence</h4>
+                    </div>
+                    <ul class="space-y-1.5 text-xs text-slate-200 list-disc pl-4">
+                      ${cluster.observedEvidence.map((ev) => `<li>${escapeHtml(ev)}</li>`).join('')}
+                    </ul>
+                  </div>
+
+                  <div class="glass-subtle rounded-xl p-4 space-y-2.5">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-violet-400"></span>
+                      <h4 class="text-xs font-semibold uppercase tracking-wider text-violet-300">Root-Cause Hypothesis (Unverified Fact)</h4>
+                    </div>
+                    <p class="text-xs text-white font-medium leading-relaxed">${escapeHtml(cluster.likelyRootCause)}</p>
+                    <div class="pt-2 border-t border-slate-800">
+                      <p class="text-[11px] font-semibold text-slate-400 mb-1">Alternative Hypotheses to Test:</p>
+                      <ul class="space-y-1 text-xs text-slate-300 list-disc pl-4">
+                        ${cluster.alternativeHypotheses.map((alt) => `<li>${escapeHtml(alt)}</li>`).join('')}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Explainability: Why Grouped, Why Not Merged, Evidence Limits -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div class="glass-subtle rounded-xl p-4 space-y-1.5">
+                    <h4 class="font-semibold text-cyan-300">Why These Complaints Were Grouped & Not Over-Merged</h4>
+                    <p class="text-slate-300 leading-relaxed">${escapeHtml(cluster.nonMergedRationale)}</p>
+                  </div>
+                  <div class="glass-subtle rounded-xl p-4 space-y-1.5">
+                    <h4 class="font-semibold text-amber-300">Evidence Gaps & Investigation Steps</h4>
+                    <p class="text-slate-300 leading-relaxed mb-1.5"><strong class="text-amber-200">Limit:</strong> ${escapeHtml(cluster.insufficientEvidenceNote)}</p>
+                    <ul class="space-y-1 text-slate-300 list-disc pl-4">
+                      ${cluster.investigationSteps.map((st) => `<li>${escapeHtml(st)}</li>`).join('')}
+                    </ul>
+                  </div>
+                </div>
+
+                <!-- Contributing Complaints -->
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Contributing Complaint Records (${memberComplaints.length})</h4>
+                    <button data-filter-complaints-cluster="${escapeHtml(cluster.id)}" class="text-xs text-cyan-300 hover:underline cursor-pointer">Open in Complaints Table →</button>
+                  </div>
+                  <div class="divide-y divide-slate-800/80 glass-subtle rounded-xl overflow-hidden">
+                    ${memberComplaints.map((mc) => `
+                      <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-800/30">
+                        <div>
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono text-xs text-cyan-300">${escapeHtml(mc.id)}</span>
+                            <span class="text-xs font-medium text-white">${escapeHtml(mc.title)}</span>
+                            ${statusBadge(mc.status)}
+                          </div>
+                          <p class="text-xs text-slate-400 mt-1">${escapeHtml(mc.description)}</p>
+                          <p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(mc.location)} • ${escapeHtml(mc.date)}</p>
+                        </div>
+                        <button data-view-complaint="${escapeHtml(mc.id)}" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 shrink-0 cursor-pointer">Inspect</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPreventionPage() {
+      const cards = state.interventions.map((item) => {
+        const cl = state.clusters.find((c) => c.id === item.clusterId);
+        const linkedComplaints = state.complaints.filter((c) => c.clusterId === item.clusterId);
+
+        return `
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-xs text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded">${escapeHtml(item.id)}</span>
+                  ${interventionStatusBadge(item.status)}
+                  ${priorityBadge(item.priority)}
+                  <span class="text-xs text-slate-400">• ${escapeHtml(item.department)}</span>
+                </div>
+                <h3 class="text-base font-bold text-white">${escapeHtml(item.title)}</h3>
+                <p class="text-xs text-violet-300">Cluster: <button data-investigate-cluster="${escapeHtml(item.clusterId)}" class="underline hover:text-violet-200 cursor-pointer">${escapeHtml(cl ? `${cl.id} — ${cl.title}` : item.clusterId)}</button></p>
+                <p class="text-xs text-slate-300"><strong class="text-slate-100">Problem Addressed:</strong> ${escapeHtml(item.problemAddressed)}</p>
+                <p class="text-xs text-slate-300"><strong class="text-slate-100">Recommended Action:</strong> ${escapeHtml(item.recommendedAction)}</p>
+                <p class="text-xs text-emerald-300/90"><strong>Expected Impact:</strong> ${escapeHtml(item.expectedImpact)}</p>
+                <p class="text-[11px] text-slate-400 font-mono pt-1">
+                  Created: ${escapeHtml(item.createdDate)} • Target Review: ${escapeHtml(item.targetReviewDate)} • Associated Complaints: ${linkedComplaints.length}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap lg:flex-col items-stretch lg:items-end gap-2 shrink-0">
+                <label class="text-[11px] text-slate-400">Workflow Status</label>
+                <select data-intervention-status="${escapeHtml(item.id)}" class="bg-navy-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white">
+                  ${INTERVENTION_STATUSES.map((st) => `<option value="${st}" ${item.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                ${item.status === 'Proposed' ? `
+                  <button data-approve-intervention="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 cursor-pointer">
+                    Approve Action
+                  </button>
+                ` : ''}
+                <button data-filter-complaints-cluster="${escapeHtml(item.clusterId)}" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">
+                  View Complaints (${linkedComplaints.length})
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
+              ${renderBeforeAfterSvg(item)}
+              <div class="glass-subtle rounded-xl p-3.5 flex flex-col justify-between space-y-2">
+                <div>
+                  <label class="block text-xs font-medium text-slate-300 mb-1">Recorded Outcome & Field Notes</label>
+                  <textarea data-outcome-input="${escapeHtml(item.id)}" rows="3" class="w-full bg-navy-900 border border-slate-700/80 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-400" placeholder="Record post-intervention field observations...">${escapeHtml(item.outcomeNote || '')}</textarea>
+                </div>
+                <div class="flex justify-end">
+                  <button data-save-outcome="${escapeHtml(item.id)}" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 cursor-pointer">
+                    Save Outcome Note
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-white">Prevention Center & Impact Measurement</h2>
+              <p class="text-xs text-slate-400">Review, approve, track preventive actions, and compare before/after complaint volumes</p>
+            </div>
+            <button id="open-new-intervention-inline" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 cursor-pointer">
+              + Propose New Intervention
+            </button>
+          </div>
+
+          <!-- Methodological Causation Notice -->
+          <div class="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 text-xs text-amber-100 leading-relaxed">
+            <strong class="text-amber-300">Methodological Note — Before/After Is Descriptive, Not Causal Proof:</strong>
+            Comparing complaint counts before and after an intervention shows observed change over time, but does not alone prove causation. Seasonal weather shifts, school/market calendars, reporting fatigue, or concurrent work can also influence complaint volume. Pair before/after tracking with operational telemetry and control comparisons where possible.
+          </div>
+
+          <div id="new-intervention-panel" class="hidden glass-card rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-white">Propose Preventive Action</h3>
+            <form id="create-intervention-form" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Associated Cluster</label>
+                <select name="clusterId" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                  ${state.clusters.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)} — ${escapeHtml(c.title)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Responsible Department</label>
+                <select name="department" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                  ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Intervention Title</label>
+                <input name="title" required placeholder="e.g., Install pressure telemetry & audit PRV setpoint" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Target Review Date</label>
+                <input type="date" name="targetReviewDate" value="2026-12-28" required class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-slate-400 mb-1">Recommended Preventive Action & Expected Impact</label>
+                <input name="recommendedAction" required placeholder="Describe specific operational fix..." class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white mb-2" />
+                <input name="expectedImpact" required placeholder="Expected reduction or operational improvement..." class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              </div>
+              <div class="md:col-span-2 flex justify-end gap-2">
+                <button type="button" id="cancel-new-intervention" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 cursor-pointer">Cancel</button>
+                <button type="submit" class="px-4 py-1.5 rounded-lg font-semibold bg-emerald-500 text-navy-950 cursor-pointer">Save Proposed Action</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="space-y-4">
+            ${cards}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderReportsPage(metrics) {
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+            <div>
+              <h2 class="text-lg font-bold text-white">Reports, Governance Brief & Data Export</h2>
+              <p class="text-xs text-slate-400">Export full complaint records to CSV or print/save a formatted executive summary</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button id="export-csv-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 transition cursor-pointer">
+                ⬇ Export Complaints CSV (${state.complaints.length})
+              </button>
+              <button id="print-report-btn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer">
+                🖨 Print / Save PDF Report
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-6 space-y-6">
+            <div class="border-b border-slate-800 pb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">GrievanceLens AI — Executive Summary</p>
+                <h3 class="text-xl font-bold text-white mt-0.5">Public Service Grievance & Root-Cause Report</h3>
+                <p class="text-xs text-slate-400">Generated on ${new Date().toISOString().slice(0, 10)} • Mode: ${state.aiConfig.provider === 'gemini' && state.aiConfig.apiKey ? 'Live Gemini Configured' : 'Demo / Simulated Intelligence'}</p>
+              </div>
+              <div class="text-right font-mono text-xs text-slate-300">
+                <div>Total Records: <strong>${state.complaints.length}</strong></div>
+                <div>Recurring Clusters: <strong>${state.clusters.length}</strong></div>
+                <div>Interventions Tracked: <strong>${state.interventions.length}</strong></div>
+              </div>
+            </div>
+
+            <!-- Section 1: Complaint & Department Summary -->
+            <div class="space-y-2.5">
+              <h4 class="text-sm font-semibold text-white">1. Department Performance Summary</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                      <th class="py-2 px-3">Department</th>
+                      <th class="py-2 px-3">Total Complaints</th>
+                      <th class="py-2 px-3">Resolved</th>
+                      <th class="py-2 px-3">Open / Active</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${metrics.byDepartment.map((d) => `
+                      <tr>
+                        <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(d.label)}</td>
+                        <td class="py-2.5 px-3 font-mono">${d.total}</td>
+                        <td class="py-2.5 px-3 font-mono text-emerald-300">${d.resolved}</td>
+                        <td class="py-2.5 px-3 font-mono text-amber-300">${d.open}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Section 2: Recurring Root Causes -->
+            <div class="space-y-2.5">
+              <h4 class="text-sm font-semibold text-white">2. Recurring Root-Cause Clusters (Hypotheses & Confidence)</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                      <th class="py-2 px-3">Cluster</th>
+                      <th class="py-2 px-3">Tickets</th>
+                      <th class="py-2 px-3">Root-Cause Hypothesis</th>
+                      <th class="py-2 px-3">Confidence</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${state.clusters.map((cl) => {
+                      const cnt = state.complaints.filter((c) => c.clusterId === cl.id).length;
+                      return `
+                        <tr>
+                          <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(cl.id)} — ${escapeHtml(cl.title)}</td>
+                          <td class="py-2.5 px-3 font-mono text-cyan-300">${cnt}</td>
+                          <td class="py-2.5 px-3 text-slate-300">${escapeHtml(cl.likelyRootCause)}</td>
+                          <td class="py-2.5 px-3 font-mono text-emerald-300">${cl.confidence}%</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Section 3: Prevention & Before/After Impact -->
+            <div class="space-y-2.5">
+              <h4 class="text-sm font-semibold text-white">3. Prevention Actions & Before/After Comparison (Descriptive)</h4>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400 uppercase text-[11px]">
+                      <th class="py-2 px-3">Intervention</th>
+                      <th class="py-2 px-3">Status</th>
+                      <th class="py-2 px-3">Before / Wk</th>
+                      <th class="py-2 px-3">After / Wk</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${state.interventions.map((it) => `
+                      <tr>
+                        <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(it.title)}</td>
+                        <td class="py-2.5 px-3">${interventionStatusBadge(it.status)}</td>
+                        <td class="py-2.5 px-3 font-mono text-violet-300">${Number(it.beforeWeeklyAvg).toFixed(1)}</td>
+                        <td class="py-2.5 px-3 font-mono text-emerald-300">${Number(it.afterWeeklyAvg).toFixed(1)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSubmitComplaintModal() {
+      if (!state.submitModalOpen) return '';
+      const analysis = state.aiConfig.lastAnalysis;
+
+      return `
+        <div class="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div class="w-full max-w-2xl glass-card rounded-2xl p-6 space-y-5 my-8">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-bold text-white">Submit & Analyze New Complaint</h3>
+                <p class="text-xs text-slate-400">Validates input, saves to store, finds similar tickets, and generates a root-cause hypothesis</p>
+              </div>
+              <button id="close-submit-modal" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <!-- Quick Demo Presets -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-400">Quick demo sample:</span>
+              <button type="button" data-preset="water" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 cursor-pointer">Northcrest Water Pressure</button>
+              <button type="button" data-preset="power" class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer">Westgate Voltage Dip</button>
+              <button type="button" data-preset="road" class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30 hover:bg-violet-500/25 cursor-pointer">Harbor Ramp Pothole</button>
+            </div>
+
+            <form id="new-complaint-form" class="space-y-3.5 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-slate-400 mb-1">Complaint Title *</label>
+                  <input id="nc-title" name="title" required minlength="4" placeholder="e.g., Water stops frequently in Northcrest Zone 4" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Location / Service Area *</label>
+                  <input id="nc-location" name="location" required minlength="2" placeholder="e.g., Northcrest Zone 4, Birch St" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-slate-400 mb-1">Complaint Description *</label>
+                <textarea id="nc-description" name="description" rows="3" required minlength="10" placeholder="Describe what happens, when it occurs, and how it affects residents or operations..." class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white"></textarea>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-slate-400 mb-1">Department</label>
+                  <select id="nc-department" name="department" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                    ${DEPARTMENTS.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Category</label>
+                  <select id="nc-category" name="category" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                    ${CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">Initial Priority</label>
+                  <select id="nc-priority" name="priority" class="w-full bg-navy-900 border border-slate-700 rounded-lg px-3 py-2 text-white">
+                    ${PRIORITIES.map((p) => `<option value="${p}" ${p === 'High' ? 'selected' : ''}>${p}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Modular AI Engine Settings -->
+              <div class="glass-subtle rounded-xl p-3.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-semibold text-cyan-300">Intelligence Engine Configuration</span>
+                  <span class="font-mono text-[11px] px-2 py-0.5 rounded ${state.aiConfig.provider === 'gemini' && state.aiConfig.apiKey ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">
+                    ${state.aiConfig.provider === 'gemini' && state.aiConfig.apiKey ? 'Live Gemini Mode' : 'Simulated Demo Engine'}
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <select id="ai-provider-select" class="bg-navy-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                    <option value="simulated" ${state.aiConfig.provider === 'simulated' ? 'selected' : ''}>Simulated Local Engine</option>
+                    <option value="gemini" ${state.aiConfig.provider === 'gemini' ? 'selected' : ''}>Google Gemini API</option>
+                  </select>
+                  <input
+                    id="ai-model-input"
+                    type="text"
+                    value="${escapeHtml(state.aiConfig.model || 'gemini-2.5-flash')}"
+                    placeholder="Model (e.g., gemini-2.5-flash)"
+                    class="bg-navy-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                  <input
+                    id="ai-key-input"
+                    type="password"
+                    value="${escapeHtml(state.aiConfig.apiKey || '')}"
+                    placeholder="Optional Gemini API Key"
+                    class="bg-navy-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+                  />
+                </div>
+              </div>
+
+              ${state.aiConfig.error ? `<p class="text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg p-2.5">${escapeHtml(state.aiConfig.error)}</p>` : ''}
+
+              <div class="flex justify-end gap-2 pt-1">
+                <button type="button" id="close-submit-modal-2" class="px-3.5 py-2 rounded-lg bg-slate-800 text-slate-300 cursor-pointer">Cancel</button>
+                <button type="submit" ${state.aiConfig.analyzing ? 'disabled' : ''} class="px-4 py-2 rounded-lg font-semibold bg-emerald-500 text-navy-950 hover:bg-emerald-400 disabled:opacity-50 cursor-pointer">
+                  ${state.aiConfig.analyzing ? 'Analyzing & Saving...' : 'Save & Run Intelligence Analysis'}
+                </button>
+              </div>
+            </form>
+
+            ${analysis ? `
+              <div class="glass-subtle rounded-xl p-4 border-emerald-500/35 space-y-2 text-xs">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <span class="font-bold text-emerald-300">Latest Analysis Result (${escapeHtml(analysis.mode)})</span>
+                  <span class="font-mono text-slate-300">Confidence: ${analysis.confidence}% ${analysis.isSimulated ? '• Simulated' : ''}</span>
+                </div>
+                ${analysis.fallbackWarning ? `<p class="text-amber-300">${escapeHtml(analysis.fallbackWarning)}</p>` : ''}
+                <p class="text-slate-200"><strong>Suggested Category & Priority:</strong> ${escapeHtml(analysis.category)} • ${escapeHtml(analysis.priority)}</p>
+                <p class="text-violet-200"><strong>Root-Cause Hypothesis:</strong> ${escapeHtml(analysis.likelyRootCause)}</p>
+                <p class="text-cyan-200"><strong>Similar Complaint IDs:</strong> ${analysis.relatedComplaintIds.length ? analysis.relatedComplaintIds.map(escapeHtml).join(', ') : 'None above threshold'}</p>
+                <p class="text-slate-300"><strong>Further Investigation:</strong> ${escapeHtml(analysis.furtherInvestigationNeeded)}</p>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MAIN SHELL & EVENT BINDING
+    // =========================================================================
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!root) return;
+
+      const filteredComplaints = getFilteredComplaints();
+      const metrics = computeDashboardMetrics(filteredComplaints);
+
+      const navItems = [
+        { id: 'overview', label: 'Overview', icon: '◈' },
+        { id: 'complaints', label: 'Complaints', icon: '☰', badge: state.complaints.length },
+        { id: 'root-cause', label: 'Root Cause Intelligence', icon: '◎', badge: state.clusters.length },
+        { id: 'prevention', label: 'Prevention Center', icon: '⛨', badge: state.interventions.length },
+        { id: 'reports', label: 'Reports', icon: '▤' },
+      ];
+
+      const sidebarWidth = state.sidebarCollapsed ? 'w-20' : 'w-64';
+      const isLiveAi = state.aiConfig.provider === 'gemini' && state.aiConfig.apiKey && state.aiConfig.apiKey.trim().length > 10;
+
+      let pageContent = '';
+      if (state.activeTab === 'overview') pageContent = renderOverview(filteredComplaints, metrics);
+      else if (state.activeTab === 'complaints') pageContent = renderComplaintsPage();
+      else if (state.activeTab === 'root-cause') pageContent = renderRootCausePage();
+      else if (state.activeTab === 'prevention') pageContent = renderPreventionPage();
+      else if (state.activeTab === 'reports') pageContent = renderReportsPage(metrics);
+
+      const walkthroughBanner = state.walkthroughActive ? (() => {
+        const cur = WALKTHROUGH_STEPS[state.walkthroughStep] || WALKTHROUGH_STEPS[0];
+        return `
+          <div class="mb-5 glass-card rounded-2xl p-4 border-cyan-500/40 bg-gradient-to-r from-cyan-500/10 via-navy-900 to-emerald-500/10 no-print">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">WALKTHROUGH ${cur.step}/${WALKTHROUGH_STEPS.length}</span>
+                  <h4 class="text-sm font-bold text-white">${escapeHtml(cur.title)}</h4>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(cur.detail)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="wt-prev" ${state.walkthroughStep === 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 cursor-pointer">← Prev</button>
+                <button id="wt-next" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-400 text-navy-950 hover:bg-cyan-300 cursor-pointer">
+                  ${state.walkthroughStep < WALKTHROUGH_STEPS.length - 1 ? 'Next Step →' : 'Finish Tour'}
+                </button>
+                <button id="wt-close" class="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-white cursor-pointer">✕</button>
+              </div>
+            </div>
+          </div>
+        `;
+      })() : '';
+
+      root.innerHTML = `
+        <!-- Persistent Left Sidebar -->
+        <aside class="${sidebarWidth} shrink-0 bg-navy-900/95 border-r border-slate-800/80 flex flex-col justify-between transition-all duration-200 no-print">
+          <div>
+            <!-- Logo & Brand -->
+            <div class="h-16 px-4 border-b border-slate-800/80 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 via-cyan-400 to-violet-500 flex items-center justify-center text-navy-950 font-bold text-sm shrink-0 shadow-md shadow-emerald-500/20">
+                  GL
+                </div>
+                ${!state.sidebarCollapsed ? `
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold tracking-tight text-white truncate">GRIEVANCELENS <span class="text-emerald-400">AI</span></div>
+                    <div class="text-[10px] text-slate-400 truncate">Systemic Root-Cause Engine</div>
+                  </div>
+                ` : ''}
+              </div>
+              <button id="toggle-sidebar" title="Toggle sidebar" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs cursor-pointer">
+                ${state.sidebarCollapsed ? '»' : '«'}
+              </button>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="p-3 space-y-1">
+              ${navItems.map((item) => {
+                const active = state.activeTab === item.id;
+                return `
+                  <button
+                    data-nav-tab="${item.id}"
+                    class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                        : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
+                    }"
+                  >
+                    <span class="flex items-center gap-2.5 min-w-0">
+                      <span class="text-sm font-mono ${active ? 'text-emerald-300' : 'text-slate-400'}">${item.icon}</span>
+                      ${!state.sidebarCollapsed ? `<span class="truncate">${escapeHtml(item.label)}</span>` : ''}
+                    </span>
+                    ${!state.sidebarCollapsed && item.badge !== undefined ? `
+                      <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${item.badge}</span>
+                    ` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </nav>
+          </div>
+
+          <!-- Bottom Sidebar: Demo Mode & Reset -->
+          <div class="p-3 border-t border-slate-800/80 space-y-2">
+            ${!state.sidebarCollapsed ? `
+              <div class="glass-subtle rounded-xl p-3 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider ${isLiveAi ? 'text-emerald-300' : 'text-amber-300'}">
+                    ${isLiveAi ? '● Live AI Active' : '● Demo Mode'}
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400">v1.0</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-snug">
+                  ${isLiveAi ? 'Connected to Gemini API with local fallback.' : 'Simulated intelligence & 36 public-service records loaded.'}
+                </p>
+              </div>
+            ` : ''}
+            <button id="reset-demo-data" class="w-full px-3 py-2 rounded-xl text-[11px] text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition cursor-pointer">
+              ${state.sidebarCollapsed ? '↺' : '↺ Reset Demo Dataset'}
+            </button>
+          </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="flex-1 min-w-0 flex flex-col">
+          <!-- Top Bar -->
+          <header class="h-16 px-4 sm:px-6 border-b border-slate-800/80 bg-navy-900/70 backdrop-blur-md flex items-center justify-between gap-3 sticky top-0 z-30 no-print">
+            <div class="flex items-center gap-3 flex-1 max-w-xl">
+              <div class="relative flex-1">
+                <input
+                  id="global-search-input"
+                  type="search"
+                  value="${escapeHtml(state.globalSearch)}"
+                  placeholder="Global search across complaints, clusters, departments..."
+                  class="w-full bg-navy-950/90 border border-slate-800 focus:border-emerald-500/60 rounded-xl pl-3.5 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+              <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${
+                isLiveAi
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+              }">
+                <span class="w-1.5 h-1.5 rounded-full ${isLiveAi ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+                ${isLiveAi ? 'Live AI Mode' : 'Demo Mode'}
+              </span>
+
+              <button id="start-walkthrough-btn" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25 transition cursor-pointer">
+                Guided Walkthrough
+              </button>
+
+              <!-- Notifications -->
+              <div class="relative">
+                <button id="notif-btn" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs cursor-pointer" title="System Alerts">
+                  🔔 <span class="font-mono text-[10px] text-amber-300">2</span>
+                </button>
+                ${state.notificationsOpen ? `
+                  <div class="absolute right-0 mt-2 w-80 glass-card rounded-2xl p-4 shadow-2xl z-50 space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <span class="font-semibold text-white">Intelligence Alerts</span>
+                      <button id="close-notif" class="text-slate-400 hover:text-white cursor-pointer">✕</button>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25">
+                      <p class="font-medium text-rose-200">CLU-101 Surge (+38%)</p>
+                      <p class="text-slate-400 mt-0.5">7 water supply/pressure reports grouped in Northcrest Zone 4.</p>
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
+                      <p class="font-medium text-emerald-200">INT-304 Completed</p>
+                      <p class="text-slate-400 mt-0.5">Central Market bin & pickup update shows lower weekly volume.</p>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <!-- Admin Profile -->
+              <div class="relative">
+                <button id="profile-btn" class="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer">
+                  <span class="w-6 h-6 rounded-lg bg-violet-500/25 text-violet-200 font-semibold flex items-center justify-center">AD</span>
+                  <span class="hidden sm:inline font-medium">Ops Admin</span>
+                </button>
+                ${state.profileOpen ? `
+                  <div class="absolute right-0 mt-2 w-64 glass-card rounded-2xl p-4 shadow-2xl z-50 space-y-2 text-xs">
+                    <div class="border-b border-slate-800 pb-2">
+                      <p class="font-semibold text-white">Elena Rostova</p>
+                      <p class="text-slate-400">Director of Civic Operations</p>
+                    </div>
+                    <button data-nav-tab="reports" class="w-full text-left py-1.5 px-2 rounded hover:bg-slate-800 text-slate-200 cursor-pointer">View Governance Reports</button>
+                    <button id="open-submit-from-profile" class="w-full text-left py-1.5 px-2 rounded hover:bg-slate-800 text-emerald-300 cursor-pointer">Submit New Complaint</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </header>
+
+          <!-- Tagline Strip -->
+          <div class="px-4 sm:px-6 pt-4 pb-1 flex flex-wrap items-center justify-between gap-2 no-print">
+            <p class="text-xs text-slate-400 italic">“From repeated complaints to systemic solutions.”</p>
+            <span class="text-[11px] font-mono text-slate-500">LocalStorage Persisted • Zero External Build Required</span>
+          </div>
+
+          <!-- Active View Container -->
+          <main class="flex-1 px-4 sm:px-6 py-4 max-w-[1440px] w-full mx-auto">
+            ${walkthroughBanner}
+            ${pageContent}
+          </main>
+        </div>
+
+        ${renderSubmitComplaintModal()}
+      `;
+
+      bindEvents();
+    }
+
+    // =========================================================================
+    // EVENT HANDLERS
+    // =========================================================================
+
+    function bindEvents() {
+      // Sidebar collapse
+      const toggleSb = document.getElementById('toggle-sidebar');
+      if (toggleSb) {
+        toggleSb.onclick = () => updateState((s) => { s.sidebarCollapsed = !s.sidebarCollapsed; });
+      }
+
+      // Reset demo dataset
+      const resetDemo = document.getElementById('reset-demo-data');
+      if (resetDemo) {
+        resetDemo.onclick = () => {
+          localStorage.removeItem(STORAGE_KEY);
+          state = createDefaultState();
+          render();
+        };
+      }
+
+      // Navigation tabs
+      document.querySelectorAll('[data-nav-tab]').forEach((btn) => {
+        btn.onclick = () => {
+          const tab = btn.getAttribute('data-nav-tab');
+          updateState((s) => {
+            s.activeTab = tab;
+            s.profileOpen = false;
+            s.notificationsOpen = false;
+          });
+        };
+      });
+
+      // Investigate cluster buttons
+      document.querySelectorAll('[data-investigate-cluster]').forEach((btn) => {
+        btn.onclick = () => {
+          const clId = btn.getAttribute('data-investigate-cluster');
+          updateState((s) => {
+            s.selectedClusterId = clId;
+            s.activeTab = 'root-cause';
+            s.selectedComplaintId = null;
+          });
+        };
+      });
+
+      // Global search
+      const gSearch = document.getElementById('global-search-input');
+      if (gSearch) {
+        gSearch.oninput = (e) => {
+          updateState((s) => { s.globalSearch = e.target.value; }, false);
+        };
+      }
+
+      // Notifications & Profile dropdowns
+      const notifBtn = document.getElementById('notif-btn');
+      if (notifBtn) {
+        notifBtn.onclick = () => updateState((s) => { s.notificationsOpen = !s.notificationsOpen; s.profileOpen = false; }, false);
+      }
+      const closeNotif = document.getElementById('close-notif');
+      if (closeNotif) {
+        closeNotif.onclick = () => updateState((s) => { s.notificationsOpen = false; }, false);
+      }
+      const profileBtn = document.getElementById('profile-btn');
+      if (profileBtn) {
+        profileBtn.onclick = () => updateState((s) => { s.profileOpen = !s.profileOpen; s.notificationsOpen = false; }, false);
+      }
+      const openSubProf = document.getElementById('open-submit-from-profile');
+      if (openSubProf) {
+        openSubProf.onclick = () => updateState((s) => { s.profileOpen = false; s.submitModalOpen = true; }, false);
+      }
+
+      // Walkthrough controls
+      const startWt = document.getElementById('start-walkthrough-btn');
+      if (startWt) {
+        startWt.onclick = () => {
+          const first = WALKTHROUGH_STEPS[0];
+          updateState((s) => {
+            s.walkthroughActive = true;
+            s.walkthroughStep = 0;
+            s.activeTab = first.tab;
+          });
+        };
+      }
+      const wtPrev = document.getElementById('wt-prev');
+      if (wtPrev) {
+        wtPrev.onclick = () => {
+          const nextIdx = Math.max(0, state.walkthroughStep - 1);
+          const stepObj = WALKTHROUGH_STEPS[nextIdx];
+          updateState((s) => { s.walkthroughStep = nextIdx; s.activeTab = stepObj.tab; });
+        };
+      }
+      const wtNext = document.getElementById('wt-next');
+      if (wtNext) {
+        wtNext.onclick = () => {
+          if (state.walkthroughStep < WALKTHROUGH_STEPS.length - 1) {
+            const nextIdx = state.walkthroughStep + 1;
+            const stepObj = WALKTHROUGH_STEPS[nextIdx];
+            updateState((s) => { s.walkthroughStep = nextIdx; s.activeTab = stepObj.tab; });
+          } else {
+            updateState((s) => { s.walkthroughActive = false; s.walkthroughStep = 0; });
+          }
+        };
+      }
+      const wtClose = document.getElementById('wt-close');
+      if (wtClose) {
+        wtClose.onclick = () => updateState((s) => { s.walkthroughActive = false; });
+      }
+
+      // Overview filters
+      const fDate = document.getElementById('filter-date-range');
+      if (fDate) fDate.onchange = (e) => updateState((s) => { s.filters.dateRange = e.target.value; });
+      const fDept = document.getElementById('filter-department');
+      if (fDept) fDept.onchange = (e) => updateState((s) => { s.filters.department = e.target.value; });
+      const fCat = document.getElementById('filter-category');
+      if (fCat) fCat.onchange = (e) => updateState((s) => { s.filters.category = e.target.value; });
+      const fPrio = document.getElementById('filter-priority');
+      if (fPrio) fPrio.onchange = (e) => updateState((s) => { s.filters.priority = e.target.value; });
+      const resetFilters = document.getElementById('reset-dashboard-filters');
+      if (resetFilters) {
+        resetFilters.onclick = () => updateState((s) => {
+          s.filters = { dateRange: 'all', department: 'ALL', category: 'ALL', priority: 'ALL' };
+          s.globalSearch = '';
+        });
+      }
+
+      // Complaints page filters & actions
+      const cfSearch = document.getElementById('cf-search');
+      if (cfSearch) cfSearch.oninput = (e) => updateState((s) => { s.complaintFilters.search = e.target.value; }, false);
+      const cfDept = document.getElementById('cf-department');
+      if (cfDept) cfDept.onchange = (e) => updateState((s) => { s.complaintFilters.department = e.target.value; });
+      const cfCat = document.getElementById('cf-category');
+      if (cfCat) cfCat.onchange = (e) => updateState((s) => { s.complaintFilters.category = e.target.value; });
+      const cfStatus = document.getElementById('cf-status');
+      if (cfStatus) cfStatus.onchange = (e) => updateState((s) => { s.complaintFilters.status = e.target.value; });
+      const cfPrio = document.getElementById('cf-priority');
+      if (cfPrio) cfPrio.onchange = (e) => updateState((s) => { s.complaintFilters.priority = e.target.value; });
+      const cfCluster = document.getElementById('cf-cluster');
+      if (cfCluster) cfCluster.onchange = (e) => updateState((s) => { s.complaintFilters.clusterOnly = e.target.value; });
+      const cfSort = document.getElementById('cf-sort');
+      if (cfSort) cfSort.onchange = (e) => updateState((s) => { s.complaintFilters.sortBy = e.target.value; });
+
+      document.querySelectorAll('[data-filter-complaints-cluster]').forEach((btn) => {
+        btn.onclick = () => {
+          const cid = btn.getAttribute('data-filter-complaints-cluster');
+          updateState((s) => {
+            s.complaintFilters.clusterOnly = cid;
+            s.activeTab = 'complaints';
+          });
+        };
+      });
+
+      document.querySelectorAll('[data-quick-status]').forEach((sel) => {
+        sel.onchange = (e) => {
+          const id = sel.getAttribute('data-quick-status');
+          const nextSt = e.target.value;
+          updateState((s) => {
+            const target = s.complaints.find((c) => c.id === id);
+            if (target) {
+              target.status = nextSt;
+              if (nextSt === 'Resolved' && !target.resolutionHours) target.resolutionHours = 24;
+            }
+          });
+        };
+      });
+
+      document.querySelectorAll('[data-view-complaint]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute('data-view-complaint');
+          updateState((s) => { s.selectedComplaintId = id; }, false);
+        };
+      });
+      const closeDrawer = document.getElementById('close-detail-drawer');
+      if (closeDrawer) closeDrawer.onclick = () => updateState((s) => { s.selectedComplaintId = null; }, false);
+
+      document.querySelectorAll('[data-edit-complaint]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute('data-edit-complaint');
+          updateState((s) => { s.editingComplaintId = id; }, false);
+        };
+      });
+      ['cancel-edit-complaint', 'cancel-edit-complaint-2'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.onclick = () => updateState((s) => { s.editingComplaintId = null; }, false);
+      });
+
+      const editForm = document.getElementById('edit-complaint-form');
+      if (editForm) {
+        editForm.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(editForm);
+          updateState((s) => {
+            const c = s.complaints.find((x) => x.id === s.editingComplaintId);
+            if (c) {
+              c.title = String(fd.get('title') || c.title).trim();
+              c.description = String(fd.get('description') || c.description).trim();
+              c.department = String(fd.get('department') || c.department);
+              c.category = String(fd.get('category') || c.category);
+              c.priority = String(fd.get('priority') || c.priority);
+              c.status = String(fd.get('status') || c.status);
+              c.location = String(fd.get('location') || c.location).trim();
+              if (c.status === 'Resolved' && !c.resolutionHours) c.resolutionHours = 24;
+            }
+            s.editingComplaintId = null;
+          });
+        };
+      }
+
+      document.querySelectorAll('[data-delete-complaint]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute('data-delete-complaint');
+          updateState((s) => { s.deleteConfirmId = id; }, false);
+        };
+      });
+      const cancelDel = document.getElementById('cancel-delete-complaint');
+      if (cancelDel) cancelDel.onclick = () => updateState((s) => { s.deleteConfirmId = null; }, false);
+      const confirmDel = document.getElementById('confirm-delete-complaint');
+      if (confirmDel) {
+        confirmDel.onclick = () => {
+          const id = confirmDel.getAttribute('data-id');
+          updateState((s) => {
+            s.complaints = s.complaints.filter((c) => c.id !== id);
+            if (s.selectedComplaintId === id) s.selectedComplaintId = null;
+            s.deleteConfirmId = null;
+          });
+        };
+      }
+
+      // New Complaint Modal
+      const openSubModal = document.getElementById('open-submit-modal');
+      if (openSubModal) openSubModal.onclick = () => updateState((s) => { s.submitModalOpen = true; s.aiConfig.error = null; }, false);
+      ['close-submit-modal', 'close-submit-modal-2'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.onclick = () => updateState((s) => { s.submitModalOpen = false; }, false);
+      });
+
+      document.querySelectorAll('[data-preset]').forEach((btn) => {
+        btn.onclick = () => {
+          const type = btn.getAttribute('data-preset');
+          const tEl = document.getElementById('nc-title');
+          const lEl = document.getElementById('nc-location');
+          const dEl = document.getElementById('nc-description');
+          const deptEl = document.getElementById('nc-department');
+          const catEl = document.getElementById('nc-category');
+          if (!tEl || !lEl || !dEl) return;
+
+          if (type === 'water') {
+            tEl.value = 'Water stops frequently in Northcrest Zone 4 during morning peak';
+            lEl.value = 'Northcrest Zone 4, Birch St';
+            dEl.value = 'Water supply stops frequently around 7:15 AM and pressure drops before returning intermittently.';
+            deptEl.value = 'Municipal Water Services';
+            catEl.value = 'Water Supply & Pressure';
+          } else if (type === 'power') {
+            tEl.value = 'Evening voltage dip tripping appliances on Westgate Feeder 11';
+            lEl.value = 'Westgate Phase II, Feeder 11';
+            dEl.value = 'Lights dim and voltage sags around 8:00 PM on Westgate Feeder 11, causing brief power flickers.';
+            deptEl.value = 'Electricity Services';
+            catEl.value = 'Grid Stability & Outages';
+          } else {
+            tEl.value = 'Deep potholes and water pooling on Harbor Bridge west approach';
+            lEl.value = 'Harbor Bridge West Approach';
+            dEl.value = 'Rainwater pools along the lane edge and deep potholes have formed after recent rain.';
+            deptEl.value = 'Roads & Infrastructure';
+            catEl.value = 'Road Surface & Drainage';
+          }
+        };
+      });
+
+      const newCompForm = document.getElementById('new-complaint-form');
+      if (newCompForm) {
+        newCompForm.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(newCompForm);
+          const title = String(fd.get('title') || '').trim();
+          const description = String(fd.get('description') || '').trim();
+          const location = String(fd.get('location') || '').trim();
+
+          if (title.length < 4 || description.length < 10 || location.length < 2) {
+            updateState((s) => { s.aiConfig.error = 'Please enter a valid title (4+ chars), location, and description (10+ chars).'; }, false);
+            return;
+          }
+
+          const providerEl = document.getElementById('ai-provider-select');
+          const modelEl = document.getElementById('ai-model-input');
+          const keyEl = document.getElementById('ai-key-input');
+
+          updateState((s) => {
+            if (providerEl) s.aiConfig.provider = providerEl.value;
+            if (modelEl) s.aiConfig.model = modelEl.value.trim() || 'gemini-2.5-flash';
+            if (keyEl) s.aiConfig.apiKey = keyEl.value.trim();
+            s.aiConfig.analyzing = true;
+            s.aiConfig.error = null;
+          }, false);
+
+          const draft = {
+            title,
+            description,
+            location,
+            department: String(fd.get('department') || ''),
+            category: String(fd.get('category') || ''),
+            priority: String(fd.get('priority') || ''),
+          };
+
+          const result = await runComplaintIntelligence(draft);
+
+          updateState((s) => {
+            const nextNum = 2042 + s.complaints.length;
+            const newRecord = {
+              id: `CMP-${nextNum}`,
+              title,
+              description,
+              category: result.category || draft.category,
+              department: result.department || draft.department,
+              date: '2026-11-29',
+              status: 'Open',
+              priority: result.priority || draft.priority || 'High',
+              location,
+              clusterId: result.matchedClusterId || null,
+              resolutionHours: null,
+            };
+            s.complaints.unshift(newRecord);
+            s.aiConfig.lastAnalysis = { ...result, createdComplaintId: newRecord.id };
+            s.aiConfig.analyzing = false;
+          });
+        };
+      }
+
+      // Root Cause cluster selection
+      document.querySelectorAll('[data-select-cluster]').forEach((btn) => {
+        btn.onclick = () => {
+          const cid = btn.getAttribute('data-select-cluster');
+          updateState((s) => { s.selectedClusterId = cid; });
+        };
+      });
+
+      document.querySelectorAll('[data-create-intervention-for]').forEach((btn) => {
+        btn.onclick = () => {
+          const cid = btn.getAttribute('data-create-intervention-for');
+          const cl = state.clusters.find((x) => x.id === cid);
+          updateState((s) => {
+            const nextId = `INT-${301 + s.interventions.length}`;
+            s.interventions.unshift({
+              id: nextId,
+              clusterId: cid,
+              title: `Targeted Field Investigation & Fix — ${cl ? cl.title.slice(0, 38) : cid}`,
+              problemAddressed: cl ? cl.summary : 'Systemic issue identified in cluster.',
+              recommendedAction: cl && cl.investigationSteps[0] ? cl.investigationSteps[0] : 'Execute diagnostic inspection and corrective action.',
+              expectedImpact: 'Reduce recurring complaint rate in cluster within 3–4 weeks.',
+              priority: cl ? cl.severity : 'High',
+              department: cl ? cl.department : 'Municipal Water Services',
+              status: 'Proposed',
+              createdDate: '2026-11-29',
+              targetReviewDate: '2026-12-27',
+              beforeWeeklyAvg: 1.8,
+              afterWeeklyAvg: 1.8,
+              outcomeNote: 'Newly proposed from Root-Cause Intelligence workspace.',
+            });
+            s.activeTab = 'prevention';
+          });
+        };
+      });
+
+      // Prevention Center actions
+      const openNewInt = document.getElementById('open-new-intervention-inline');
+      const newIntPanel = document.getElementById('new-intervention-panel');
+      if (openNewInt && newIntPanel) {
+        openNewInt.onclick = () => newIntPanel.classList.toggle('hidden');
+      }
+      const cancelNewInt = document.getElementById('cancel-new-intervention');
+      if (cancelNewInt && newIntPanel) {
+        cancelNewInt.onclick = () => newIntPanel.classList.add('hidden');
+      }
+
+      const createIntForm = document.getElementById('create-intervention-form');
+      if (createIntForm) {
+        createIntForm.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(createIntForm);
+          const cid = String(fd.get('clusterId'));
+          const cl = state.clusters.find((x) => x.id === cid);
+          updateState((s) => {
+            s.interventions.unshift({
+              id: `INT-${301 + s.interventions.length}`,
+              clusterId: cid,
+              title: String(fd.get('title') || '').trim(),
+              problemAddressed: cl ? cl.summary : 'Cluster issue',
+              recommendedAction: String(fd.get('recommendedAction') || '').trim(),
+              expectedImpact: String(fd.get('expectedImpact') || '').trim(),
+              priority: cl ? cl.severity : 'High',
+              department: String(fd.get('department') || 'Municipal Water Services'),
+              status: 'Proposed',
+              createdDate: '2026-11-29',
+              targetReviewDate: String(fd.get('targetReviewDate') || '2026-12-28'),
+              beforeWeeklyAvg: 1.6,
+              afterWeeklyAvg: 1.6,
+              outcomeNote: '',
+            });
+          });
+        };
+      }
+
+      document.querySelectorAll('[data-intervention-status]').forEach((sel) => {
+        sel.onchange = (e) => {
+          const id = sel.getAttribute('data-intervention-status');
+          const nextSt = e.target.value;
+          updateState((s) => {
+            const it = s.interventions.find((x) => x.id === id);
+            if (it) {
+              it.status = nextSt;
+              if (nextSt === 'Completed' && it.afterWeeklyAvg >= it.beforeWeeklyAvg) {
+                it.afterWeeklyAvg = Number((it.beforeWeeklyAvg * 0.55).toFixed(1));
+              }
+            }
+          });
+        };
+      });
+
+      document.querySelectorAll('[data-approve-intervention]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute('data-approve-intervention');
+          updateState((s) => {
+            const it = s.interventions.find((x) => x.id === id);
+            if (it) it.status = 'Approved';
+          });
+        };
+      });
+
+      document.querySelectorAll('[data-save-outcome]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.getAttribute('data-save-outcome');
+          const ta = document.querySelector(`[data-outcome-input="${CSS.escape(id)}"]`);
+          const val = ta ? ta.value : '';
+          updateState((s) => {
+            const it = s.interventions.find((x) => x.id === id);
+            if (it) it.outcomeNote = val;
+          });
+        };
+      });
+
+      // Reports CSV & Print
+      const exportCsvBtn = document.getElementById('export-csv-btn');
+      if (exportCsvBtn) {
+        exportCsvBtn.onclick = () => {
+          const headers = ['id', 'title', 'description', 'category', 'department', 'date', 'status', 'priority', 'location', 'clusterId'];
+          const escapeCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+          const lines = [
+            headers.join(','),
+            ...state.complaints.map((c) => headers.map((h) => escapeCsv(c[h])).join(',')),
+          ];
+          const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'grievance_lens_ai_complaints.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+      }
+
+      const printBtn = document.getElementById('print-report-btn');
+      if (printBtn) {
+        printBtn.onclick = () => window.print();
+      }
+    }
+
+    // Initial mount
+    render();
+  </script>
+</body>
+</html>
